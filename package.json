@@ -1,0 +1,53 @@
+{
+  "name": "@gobhi/sdk",
+  "version": "0.1.0",
+  "description": "Public Gobhi client for Node — chat, files, client tools, and human-in-the-loop.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm test"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gobhi-tech/gobhi-sdk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/gobhi-tech/gobhi-sdk/issues"
+  },
+  "homepage": "https://github.com/gobhi-tech/gobhi-sdk#readme",
+  "keywords": [
+    "gobhi",
+    "ai",
+    "agents",
+    "sdk"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5",
+    "vitest": "^3.2.4"
+  }
+}
