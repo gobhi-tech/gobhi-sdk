@@ -313,7 +313,7 @@ Ten small public demos, each in its own folder with a frontend and a backend. Ev
 | [`link-planner-html`](examples/link-planner-html)           | Plain HTML      | Suggests internal links with anchor text and exports a CSV                  |
 | [`help-router-html`](examples/help-router-html)             | Plain HTML      | Picks the right help article and returns it word for word                   |
 
-Each demo installs the published `gobhi-sdk` from npm (pinned to `0.1.0-beta.3`), so you can copy a folder out of this repo and it still works. Live runs also need the platform decision tools enabled on the agent and `AI_GATEWAY_API_KEY` on the Gobhi backend.
+Each demo installs the published `gobhi-sdk` from npm (pinned to `0.1.0-beta.4`), so you can copy a folder out of this repo and it still works. Live runs also need the platform decision tools enabled on the agent and `AI_GATEWAY_API_KEY` on the Gobhi backend.
 
 ## Publish
 

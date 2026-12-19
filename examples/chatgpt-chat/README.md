@@ -22,7 +22,7 @@ The key is read only in the route handler and never reaches the browser. Follow-
 
 The **Think** button in the composer toggles reasoning. When on, the route sends `platform.settings: { reasoning: "high" }` with `includeReasoning: true` and streams the model's thinking into a collapsible "Thought" row above the reply. When off, it sends `reasoning: "none"`. GPT-6.2 Sol always reasons a little, so Gobhi snaps that to `low` and reports it as a `run.notice`. Models that can turn thinking off, like `openai/gpt-6-luna`, skip it.
 
-This needs a `gobhi-sdk` release with `platform.settings` and `includeReasoning` (after `0.1.0-beta.3`).
+This needs a `gobhi-sdk` release with `platform.settings` and `includeReasoning` (`0.1.0-beta.4` or newer).
 
 ## Change the model
 
