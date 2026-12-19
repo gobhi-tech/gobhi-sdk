@@ -63,12 +63,18 @@ function normalize(data: unknown, count: number): Row[] {
         id,
         bucket,
         urgent: row.urgent === true,
-        priority: Math.min(5, Math.max(1, Math.round(Number(row.priority)) || 1)),
+        priority: Math.min(
+          5,
+          Math.max(1, Math.round(Number(row.priority)) || 1),
+        ),
         reason: typeof row.reason === "string" ? row.reason : "",
       });
     }
   }
-  return Array.from({ length: count }, (_, index) => byId.get(index + 1) ?? null);
+  return Array.from(
+    { length: count },
+    (_, index) => byId.get(index + 1) ?? null,
+  );
 }
 
 export async function POST(request: Request) {

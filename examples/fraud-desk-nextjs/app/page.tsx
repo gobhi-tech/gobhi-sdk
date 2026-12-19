@@ -21,8 +21,8 @@ export default function Page() {
       <p className="eyebrow">Built with Gobhi · Next.js</p>
       <h1>Fraud desk</h1>
       <p className="lead">
-        A fast decision tool scores every message. Anything it is not sure
-        about goes to a chat model for a second look.
+        A fast decision tool scores every message. Anything it is not sure about
+        goes to a chat model for a second look.
       </p>
       <Desk />
       <section className="snippet">

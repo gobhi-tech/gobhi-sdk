@@ -188,28 +188,28 @@ Or copy `skills/` into the app. Start with [`skills/gobhi/SKILL.md`](skills/gobh
 
 Three more chat apps share that setup and pin a model. `chatgpt-chat` and `claude-chat` are one plain conversation each. `grok-bots` lets you make several Grok bots, each with its own persona and its own saved conversation.
 
-| Folder | Model | What it does |
-| --- | --- | --- |
-| [`chatgpt-chat`](examples/chatgpt-chat) | `openai/gpt-5` | Plain streaming chat pinned to an OpenAI model |
-| [`claude-chat`](examples/claude-chat) | `anthropic/claude-sonnet-5.5` | Plain streaming chat pinned to an Anthropic model |
-| [`grok-bots`](examples/grok-bots) | `spacexai/grok-*` | Many bots, one chat each, each with a BoopFace avatar that reacts to the chat. Bot list lives in local storage and the server validates every persona and model |
+| Folder                                  | Model                         | What it does                                                                                                                                                    |
+| --------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`chatgpt-chat`](examples/chatgpt-chat) | `openai/gpt-5`                | Plain streaming chat pinned to an OpenAI model                                                                                                                  |
+| [`claude-chat`](examples/claude-chat)   | `anthropic/claude-sonnet-5.5` | Plain streaming chat pinned to an Anthropic model                                                                                                               |
+| [`grok-bots`](examples/grok-bots)       | `spacexai/grok-*`             | Many bots, one chat each, each with a BoopFace avatar that reacts to the chat. Bot list lives in local storage and the server validates every persona and model |
 
 ### Demo apps
 
 Ten small public demos, each in its own folder with a frontend and a backend. Every demo calls Gobhi from its server, so the `gb_agent_…` key stays in `.env` and the browser only talks to the demo's own `/api/*` routes. Each folder has a README with setup steps and the agent tools to enable.
 
-| Folder | Stack | What it does |
-| --- | --- | --- |
-| [`inbox-triage-nextjs`](examples/inbox-triage-nextjs) | Next.js | Sorts a batch of emails into buckets with urgency and priority |
-| [`fraud-desk-nextjs`](examples/fraud-desk-nextjs) | Next.js | Scores messages for fraud and escalates the uncertain ones to a second pass |
-| [`packet-splitter-nextjs`](examples/packet-splitter-nextjs) | Next.js | Splits an uploaded PDF or text packet into typed documents |
-| [`draft-scorer-vite`](examples/draft-scorer-vite) | Vite + React | Scores a draft on hook, clarity, specificity, and call to action |
-| [`call-coach-vite`](examples/call-coach-vite) | Vite + React | Coaches a sales call turn by turn with stage, objection, and close odds |
-| [`ad-teardown-vite`](examples/ad-teardown-vite) | Vite + React | Labels a swipe file of ads by hook, offer, call to action, and funnel stage |
-| [`listing-finder-react`](examples/listing-finder-react) | React + esbuild | Matches rental listings to a plain-language search |
-| [`lead-desk-react`](examples/lead-desk-react) | React + esbuild | Scores and routes inbound leads against an ideal customer |
-| [`link-planner-html`](examples/link-planner-html) | Plain HTML | Suggests internal links with anchor text and exports a CSV |
-| [`help-router-html`](examples/help-router-html) | Plain HTML | Picks the right help article and returns it word for word |
+| Folder                                                      | Stack           | What it does                                                                |
+| ----------------------------------------------------------- | --------------- | --------------------------------------------------------------------------- |
+| [`inbox-triage-nextjs`](examples/inbox-triage-nextjs)       | Next.js         | Sorts a batch of emails into buckets with urgency and priority              |
+| [`fraud-desk-nextjs`](examples/fraud-desk-nextjs)           | Next.js         | Scores messages for fraud and escalates the uncertain ones to a second pass |
+| [`packet-splitter-nextjs`](examples/packet-splitter-nextjs) | Next.js         | Splits an uploaded PDF or text packet into typed documents                  |
+| [`draft-scorer-vite`](examples/draft-scorer-vite)           | Vite + React    | Scores a draft on hook, clarity, specificity, and call to action            |
+| [`call-coach-vite`](examples/call-coach-vite)               | Vite + React    | Coaches a sales call turn by turn with stage, objection, and close odds     |
+| [`ad-teardown-vite`](examples/ad-teardown-vite)             | Vite + React    | Labels a swipe file of ads by hook, offer, call to action, and funnel stage |
+| [`listing-finder-react`](examples/listing-finder-react)     | React + esbuild | Matches rental listings to a plain-language search                          |
+| [`lead-desk-react`](examples/lead-desk-react)               | React + esbuild | Scores and routes inbound leads against an ideal customer                   |
+| [`link-planner-html`](examples/link-planner-html)           | Plain HTML      | Suggests internal links with anchor text and exports a CSV                  |
+| [`help-router-html`](examples/help-router-html)             | Plain HTML      | Picks the right help article and returns it word for word                   |
 
 Each demo installs the published `gobhi-sdk` from npm (pinned to `0.1.0-beta.3`), so you can copy a folder out of this repo and it still works. Live runs also need the platform decision tools enabled on the agent and `AI_GATEWAY_API_KEY` on the Gobhi backend.
 

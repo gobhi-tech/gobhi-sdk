@@ -28,9 +28,11 @@ ${draft}
 
 function normalize(data) {
   const root = data && typeof data === "object" ? data : {};
-  const scores = root.scores && typeof root.scores === "object" ? root.scores : {};
+  const scores =
+    root.scores && typeof root.scores === "object" ? root.scores : {};
   const rows = CRITERIA.map((key) => {
-    const item = scores[key] && typeof scores[key] === "object" ? scores[key] : {};
+    const item =
+      scores[key] && typeof scores[key] === "object" ? scores[key] : {};
     const score = Math.min(10, Math.max(0, Math.round(Number(item.score))));
     return {
       key,
@@ -40,7 +42,9 @@ function normalize(data) {
   });
   const scored = rows.filter((row) => row.score !== null);
   const overall = scored.length
-    ? Math.round((scored.reduce((sum, row) => sum + row.score, 0) / scored.length) * 10) / 10
+    ? Math.round(
+        (scored.reduce((sum, row) => sum + row.score, 0) / scored.length) * 10,
+      ) / 10
     : null;
   const weakest = CRITERIA.includes(root.weakest)
     ? root.weakest

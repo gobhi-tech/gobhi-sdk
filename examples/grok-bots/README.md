@@ -11,18 +11,19 @@ Make several Grok bots, each with its own name, persona, and model. Pick one in 
 - **History reloads from Gobhi.** Opening a bot calls `app/api/bots/[chatId]/messages`, which checks that the chat belongs to this browser's end user id first.
 - **Each bot has a face.** Pick one of 12 [BoopFace](https://github.com/CX-ArtLab/BoopFace) avatars (MIT) when you make the bot. The choice is saved in local storage next to the persona and the server never sees it. `components/bot-face.tsx` maps what the chat is doing to a face expression:
 
-  | State | Expression |
-  | --- | --- |
-  | Opening a bot | `wink` |
-  | You are typing | `input` |
+  | State                       | Expression     |
+  | --------------------------- | -------------- |
+  | Opening a bot               | `wink`         |
+  | You are typing              | `input`        |
   | Waiting for the first token | `waiting-spin` |
-  | A Gobhi tool is running | `waiting-wave` |
-  | The reply is streaming | `speaking` |
-  | Reply finished | `success` |
-  | Request failed | `failure` |
-  | You pressed stop | `shake` |
+  | A Gobhi tool is running     | `waiting-wave` |
+  | The reply is streaming      | `speaking`     |
+  | Reply finished              | `success`      |
+  | Request failed              | `failure`      |
+  | You pressed stop            | `shake`        |
 
   The new-bot form has buttons to preview every state. Add a face by adding an entry to `AVATARS` in `lib/bots.ts`; any BoopFace head shape and skin number works.
+
 - **Deleting a bot** removes it from local storage and archives the chat.
 
 The agent key is read only in route handlers and never reaches the browser.

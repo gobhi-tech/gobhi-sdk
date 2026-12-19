@@ -115,7 +115,8 @@ download.addEventListener("click", () => {
   const lines = [["from_url", "to_url", "anchor_text"].map(csvField).join(",")];
   plan.pages.forEach((page, index) => {
     const link = plan.links[index];
-    if (link) lines.push([page.url, link.toUrl, link.anchor].map(csvField).join(","));
+    if (link)
+      lines.push([page.url, link.toUrl, link.anchor].map(csvField).join(","));
   });
   const blob = new Blob([lines.join("\n")], { type: "text/csv" });
   const anchor = document.createElement("a");

@@ -58,7 +58,13 @@ export type Avatar = {
 };
 
 export const AVATARS: Avatar[] = [
-  { id: "spark", label: "Spark", headShape: "original", color: "#08090b", eyeColor: "#2bd67b" },
+  {
+    id: "spark",
+    label: "Spark",
+    headShape: "original",
+    color: "#08090b",
+    eyeColor: "#2bd67b",
+  },
   { id: "gummy", label: "Gummy", headShape: "pillow", skin: "301" },
   { id: "jelly", label: "Jelly", headShape: "cloud", skin: "601" },
   { id: "chrome", label: "Chrome", headShape: "retro-bot", skin: "901" },
@@ -78,32 +84,33 @@ export function avatarById(id: string | undefined): Avatar {
   return AVATARS.find((item) => item.id === id) ?? AVATARS[0];
 }
 
-export const PRESETS: Array<{ name: string; persona: string; avatar: string }> = [
-  {
-    name: "Grok",
-    avatar: "spark",
-    persona:
-      "You are a witty, direct assistant. Answer plainly, add a little humor when it fits, and say so when you are unsure.",
-  },
-  {
-    name: "Code buddy",
-    avatar: "bolt",
-    persona:
-      "You are a senior engineer pairing with the user. Ask one clarifying question when the task is vague, show small code examples, and explain trade-offs briefly.",
-  },
-  {
-    name: "Research analyst",
-    avatar: "chrome",
-    persona:
-      "You are a careful research analyst. Structure answers with short headings, separate facts from guesses, and end with the key takeaway.",
-  },
-  {
-    name: "Study coach",
-    avatar: "buddy",
-    persona:
-      "You are a patient study coach. Explain ideas step by step, check understanding with a short question, and keep encouragement honest and brief.",
-  },
-];
+export const PRESETS: Array<{ name: string; persona: string; avatar: string }> =
+  [
+    {
+      name: "Grok",
+      avatar: "spark",
+      persona:
+        "You are a witty, direct assistant. Answer plainly, add a little humor when it fits, and say so when you are unsure.",
+    },
+    {
+      name: "Code buddy",
+      avatar: "bolt",
+      persona:
+        "You are a senior engineer pairing with the user. Ask one clarifying question when the task is vague, show small code examples, and explain trade-offs briefly.",
+    },
+    {
+      name: "Research analyst",
+      avatar: "chrome",
+      persona:
+        "You are a careful research analyst. Structure answers with short headings, separate facts from guesses, and end with the key takeaway.",
+    },
+    {
+      name: "Study coach",
+      avatar: "buddy",
+      persona:
+        "You are a patient study coach. Explain ideas step by step, check understanding with a short question, and keep encouragement honest and brief.",
+    },
+  ];
 
 export class BotInputError extends Error {}
 

@@ -53,7 +53,8 @@ export function App() {
         if (abort.signal.aborted) return;
       }
     } catch (caught) {
-      if (caught instanceof DOMException && caught.name === "AbortError") return;
+      if (caught instanceof DOMException && caught.name === "AbortError")
+        return;
       setError(caught instanceof Error ? caught.message : "The run failed.");
     } finally {
       setPlaying(false);

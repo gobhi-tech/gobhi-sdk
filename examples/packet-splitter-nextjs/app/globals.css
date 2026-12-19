@@ -32,7 +32,12 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
-  font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font:
+    15px/1.5 ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
 }
 
 main {
@@ -93,7 +98,11 @@ select {
 textarea {
   min-height: 220px;
   resize: vertical;
-  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font:
+    13px/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
 }
 
 .row {
@@ -192,7 +201,11 @@ th {
   margin: 0;
   padding: 14px;
   overflow: auto;
-  font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font:
+    12.5px/1.55 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 12px;

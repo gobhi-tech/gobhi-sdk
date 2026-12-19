@@ -69,15 +69,23 @@ export function App() {
 
       <div className="row">
         <button className="primary" onClick={run} disabled={busy || !ads}>
-          {busy ? "Tearing down…" : outcome ? "Run again" : "Tear down the swipe file"}
+          {busy
+            ? "Tearing down…"
+            : outcome
+              ? "Run again"
+              : "Tear down the swipe file"}
         </button>
       </div>
       {error ? <p className="error">{error}</p> : null}
 
       {outcome ? (
-        <p className={outcome.coverage.labeled === outcome.coverage.total ? "ok" : "warn"}>
-          {outcome.coverage.labeled} of {outcome.coverage.total} labels came from
-          Gobhi decision tools.
+        <p
+          className={
+            outcome.coverage.labeled === outcome.coverage.total ? "ok" : "warn"
+          }
+        >
+          {outcome.coverage.labeled} of {outcome.coverage.total} labels came
+          from Gobhi decision tools.
           {outcome.coverage.labeled < outcome.coverage.total
             ? " Ads with missing labels are marked below. Run again to fill them."
             : ""}
@@ -104,13 +112,17 @@ export function App() {
                         )
                       }
                       className={
-                        filter?.name === name && filter.value === value ? "primary" : ""
+                        filter?.name === name && filter.value === value
+                          ? "primary"
+                          : ""
                       }
                     >
                       {pretty(value)} · {count}
                     </button>
                     <div className="meter" aria-hidden="true">
-                      <span style={{ width: `${(count / rows.length) * 100}%` }} />
+                      <span
+                        style={{ width: `${(count / rows.length) * 100}%` }}
+                      />
                     </div>
                   </div>
                 ))}

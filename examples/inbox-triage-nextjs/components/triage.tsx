@@ -87,7 +87,9 @@ export function Triage() {
             onClick={run}
             disabled={busy || count === 0}
           >
-            {busy ? "Triaging…" : `Triage ${count} email${count === 1 ? "" : "s"}`}
+            {busy
+              ? "Triaging…"
+              : `Triage ${count} email${count === 1 ? "" : "s"}`}
           </button>
           <button onClick={() => setText(SAMPLE_EMAILS)} disabled={busy}>
             Reset sample
@@ -123,7 +125,9 @@ export function Triage() {
                     <tr key={index}>
                       <td>{index + 1}</td>
                       <td>
-                        <strong>{field(email, "Subject") || email.split("\n")[0]}</strong>
+                        <strong>
+                          {field(email, "Subject") || email.split("\n")[0]}
+                        </strong>
                         <div className="muted">{field(email, "From")}</div>
                       </td>
                       {row ? (

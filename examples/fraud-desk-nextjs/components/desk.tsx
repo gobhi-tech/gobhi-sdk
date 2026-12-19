@@ -28,7 +28,9 @@ function splitMessages(text: string) {
 }
 
 function field(message: string, name: string) {
-  return new RegExp(`^${name}:\\s*(.+)$`, "im").exec(message)?.[1]?.trim() ?? "";
+  return (
+    new RegExp(`^${name}:\\s*(.+)$`, "im").exec(message)?.[1]?.trim() ?? ""
+  );
 }
 
 export function Desk() {
@@ -61,7 +63,8 @@ export function Desk() {
   }
 
   const fraudCount = outcome?.results.filter((row) => row.fraud).length ?? 0;
-  const reviewed = outcome?.results.filter((row) => row.route === "review").length ?? 0;
+  const reviewed =
+    outcome?.results.filter((row) => row.route === "review").length ?? 0;
 
   return (
     <>
@@ -79,7 +82,9 @@ export function Desk() {
             onClick={run}
             disabled={busy || count === 0}
           >
-            {busy ? "Checking…" : `Check ${count} message${count === 1 ? "" : "s"}`}
+            {busy
+              ? "Checking…"
+              : `Check ${count} message${count === 1 ? "" : "s"}`}
           </button>
           <button onClick={() => setText(SAMPLE_MESSAGES)} disabled={busy}>
             Reset sample
@@ -122,7 +127,9 @@ export function Desk() {
                     <tr key={index}>
                       <td>{index + 1}</td>
                       <td>
-                        <strong>{field(message, "Subject") || message.split("\n")[0]}</strong>
+                        <strong>
+                          {field(message, "Subject") || message.split("\n")[0]}
+                        </strong>
                         <div className="muted">{field(message, "From")}</div>
                       </td>
                       <td>
@@ -132,7 +139,9 @@ export function Desk() {
                           <>
                             {Math.round(row.probability * 100)}%
                             <div className="meter" aria-hidden="true">
-                              <span style={{ width: `${row.probability * 100}%` }} />
+                              <span
+                                style={{ width: `${row.probability * 100}%` }}
+                              />
                             </div>
                           </>
                         )}

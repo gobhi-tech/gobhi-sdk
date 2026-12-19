@@ -22,8 +22,8 @@ export default function Page() {
       <p className="eyebrow">Built with Gobhi · Next.js</p>
       <h1>Inbox triage</h1>
       <p className="lead">
-        Paste a batch of emails. Gobhi decides the bucket, whether it is
-        urgent, and the priority for each one.
+        Paste a batch of emails. Gobhi decides the bucket, whether it is urgent,
+        and the priority for each one.
       </p>
       <Triage />
       <section className="snippet">

@@ -58,11 +58,14 @@ async function extractPages(
     if (!(file instanceof File)) {
       throw new InputError("Choose a file to upload.");
     }
-    if (file.size > MAX_BYTES) throw new InputError("Keep the file under 5 MB.");
+    if (file.size > MAX_BYTES)
+      throw new InputError("Keep the file under 5 MB.");
     const name = file.name.toLowerCase();
     if (name.endsWith(".pdf")) {
       const { extractText, getDocumentProxy } = await import("unpdf");
-      const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()));
+      const pdf = await getDocumentProxy(
+        new Uint8Array(await file.arrayBuffer()),
+      );
       const { text } = await extractText(pdf, { mergePages: false });
       return {
         source: file.name,

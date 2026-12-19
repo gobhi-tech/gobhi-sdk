@@ -73,7 +73,11 @@ export function App() {
           }}
         />
         <div className="row">
-          <button className="primary" onClick={run} disabled={busy || !query.trim()}>
+          <button
+            className="primary"
+            onClick={run}
+            disabled={busy || !query.trim()}
+          >
             {busy ? "Checking 16 listings…" : "Find matches"}
           </button>
           <button onClick={() => setQuery(SAMPLE)} disabled={busy}>
@@ -92,7 +96,9 @@ export function App() {
       )}
       {listings === null && !error ? <p className="muted">Loading…</p> : null}
       {outcome && matches.length === 0 ? (
-        <p className="muted">Nothing fits every part of that request. Loosen it and try again.</p>
+        <p className="muted">
+          Nothing fits every part of that request. Loosen it and try again.
+        </p>
       ) : null}
       <div className="grid two">
         {matches.map((row) => (

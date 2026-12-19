@@ -52,7 +52,9 @@ const DIMENSIONS = {
 };
 
 function buildPrompt() {
-  const ads = ADS.map((ad) => `[ad ${ad.id}] ${ad.brand}: ${ad.text}`).join("\n");
+  const ads = ADS.map((ad) => `[ad ${ad.id}] ${ad.brand}: ${ad.text}`).join(
+    "\n",
+  );
   const dimensions = Object.entries(DIMENSIONS)
     .map(
       ([name, dim]) =>
@@ -72,7 +74,9 @@ Reply briefly once all ${ADS.length * Object.keys(DIMENSIONS).length} decisions 
 
 /** Which dimension a choose call answered, from its option names (or question). */
 function dimensionOf(args) {
-  const keys = Object.keys(args?.options ?? {}).sort().join("|");
+  const keys = Object.keys(args?.options ?? {})
+    .sort()
+    .join("|");
   const exact = Object.keys(DIMENSIONS).find(
     (name) => Object.keys(DIMENSIONS[name].options).sort().join("|") === keys,
   );
@@ -147,7 +151,10 @@ async function run(req, res) {
       if (value) counts[name][value] = (counts[name][value] ?? 0) + 1;
     }
   }
-  const labeled = ads.reduce((sum, ad) => sum + Object.keys(ad.labels).length, 0);
+  const labeled = ads.reduce(
+    (sum, ad) => sum + Object.keys(ad.labels).length,
+    0,
+  );
 
   sendJson(res, 200, {
     ads,

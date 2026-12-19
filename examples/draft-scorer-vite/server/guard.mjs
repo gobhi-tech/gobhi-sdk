@@ -43,7 +43,10 @@ export async function readJson(req, maxBytes = 1_000_000) {
 }
 
 /** Split pasted text into items and enforce demo-sized limits. */
-export function splitItems(raw, { max = 20, maxChars = 4000, mode = "blocks" } = {}) {
+export function splitItems(
+  raw,
+  { max = 20, maxChars = 4000, mode = "blocks" } = {},
+) {
   if (typeof raw !== "string") throw new InputError("Send the items as text.");
   const items = raw
     .split(mode === "lines" ? /\r?\n/ : /\n\s*---\s*\n/)

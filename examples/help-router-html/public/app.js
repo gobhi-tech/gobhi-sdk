@@ -49,7 +49,9 @@ async function ask() {
       $("answer-body").textContent =
         "None of the help articles answer this question. Send it to a human on the support team.";
     }
-    $("answer-why").textContent = body.reason ? `Why Gobhi chose this: ${body.reason}` : "";
+    $("answer-why").textContent = body.reason
+      ? `Why Gobhi chose this: ${body.reason}`
+      : "";
     const counts = Object.entries(body.toolCalls);
     $("trace").textContent =
       "Gobhi tool calls: " +

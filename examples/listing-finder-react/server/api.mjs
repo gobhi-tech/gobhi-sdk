@@ -8,7 +8,8 @@ const MAX_CHARS = 300;
 
 function buildPrompt(query) {
   const lines = LISTINGS.map(
-    (item) => `[listing ${item.id}] ${item.title}. $${item.price}/month. ${item.details}`,
+    (item) =>
+      `[listing ${item.id}] ${item.title}. $${item.price}/month. ${item.details}`,
   ).join("\n");
   return `A renter is searching with this request:
 """
@@ -28,7 +29,9 @@ ${lines}`;
 
 function normalize(data) {
   const list =
-    data && typeof data === "object" && "listings" in data ? data.listings : data;
+    data && typeof data === "object" && "listings" in data
+      ? data.listings
+      : data;
   const byId = new Map();
   if (Array.isArray(list)) {
     for (const item of list) {
@@ -50,7 +53,8 @@ async function run(req, res) {
   checkRate(req);
   const body = await readJson(req);
   const query = typeof body.query === "string" ? body.query.trim() : "";
-  if (query.length < MIN_CHARS) throw new InputError("Describe what you are looking for.");
+  if (query.length < MIN_CHARS)
+    throw new InputError("Describe what you are looking for.");
   if (query.length > MAX_CHARS) {
     throw new InputError(`Keep the search under ${MAX_CHARS} characters.`);
   }
@@ -59,7 +63,10 @@ async function run(req, res) {
     tools: TOOLS,
     signal: abortOnClose(res),
   });
-  sendJson(res, 200, { listings: normalize(out.data), toolCalls: out.toolCalls });
+  sendJson(res, 200, {
+    listings: normalize(out.data),
+    toolCalls: out.toolCalls,
+  });
 }
 
 /** Returns true when the request was an /api/* call. */

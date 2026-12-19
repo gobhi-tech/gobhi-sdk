@@ -3,12 +3,28 @@ import { InputError, runTask } from "./gobhi.mjs";
 import { abortOnClose, checkRate, fail, readJson, sendJson } from "./guard.mjs";
 
 const TOOLS = ["gemini_decision_choose", "gemini_decision_score"];
-const STAGES = ["opening", "discovery", "pitch", "objection", "negotiation", "close"];
-const OBJECTIONS = ["none", "price", "timing", "authority", "competitor", "need"];
+const STAGES = [
+  "opening",
+  "discovery",
+  "pitch",
+  "objection",
+  "negotiation",
+  "close",
+];
+const OBJECTIONS = [
+  "none",
+  "price",
+  "timing",
+  "authority",
+  "competitor",
+  "need",
+];
 
 function buildPrompt(lines) {
   const transcript = lines
-    .map((line) => `${line.speaker === "rep" ? "Rep" : "Prospect"}: ${line.text}`)
+    .map(
+      (line) => `${line.speaker === "rep" ? "Rep" : "Prospect"}: ${line.text}`,
+    )
     .join("\n");
   return `You are a live sales coach. Read the call so far and judge the moment after the prospect's last line.
 
@@ -53,7 +69,11 @@ async function run(req, res) {
     tools: TOOLS,
     signal: abortOnClose(res),
   });
-  sendJson(res, 200, { turn, ...normalize(out.data), toolCalls: out.toolCalls });
+  sendJson(res, 200, {
+    turn,
+    ...normalize(out.data),
+    toolCalls: out.toolCalls,
+  });
 }
 
 /** Returns true when the request was an /api/* call. */

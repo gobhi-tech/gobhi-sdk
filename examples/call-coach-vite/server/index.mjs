@@ -38,11 +38,16 @@ async function serveStatic(req, res) {
   }
   try {
     const body = await readFile(file);
-    res.setHeader("Content-Type", TYPES[extname(file)] ?? "application/octet-stream");
+    res.setHeader(
+      "Content-Type",
+      TYPES[extname(file)] ?? "application/octet-stream",
+    );
     res.end(body);
   } catch {
     res.statusCode = 404;
-    res.end(`Not found. Run "npm run build" first (expected ${STATIC_DIR}${sep}).`);
+    res.end(
+      `Not found. Run "npm run build" first (expected ${STATIC_DIR}${sep}).`,
+    );
   }
 }
 

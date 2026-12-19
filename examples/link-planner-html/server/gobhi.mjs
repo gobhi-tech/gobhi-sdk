@@ -113,7 +113,10 @@ export function parseJson(text) {
     return JSON.parse(candidate);
   } catch {
     const start = candidate.search(/[[{]/);
-    const end = Math.max(candidate.lastIndexOf("}"), candidate.lastIndexOf("]"));
+    const end = Math.max(
+      candidate.lastIndexOf("}"),
+      candidate.lastIndexOf("]"),
+    );
     if (start >= 0 && end > start) {
       try {
         return JSON.parse(candidate.slice(start, end + 1));

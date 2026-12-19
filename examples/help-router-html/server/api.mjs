@@ -7,7 +7,9 @@ const MIN_CHARS = 3;
 const MAX_CHARS = 300;
 
 function buildPrompt(question) {
-  const list = ARTICLES.map((article) => `- "${article.id}": ${article.title}`).join("\n");
+  const list = ARTICLES.map(
+    (article) => `- "${article.id}": ${article.title}`,
+  ).join("\n");
   return `You route help-center questions. Pick the one article that answers the customer's question, or "none" when no article fits. Never answer the question yourself.
 
 Use gemini_decision_choose once, with these options:
@@ -36,7 +38,8 @@ function normalize(data) {
 async function run(req, res) {
   checkRate(req);
   const body = await readJson(req);
-  const question = typeof body.question === "string" ? body.question.trim() : "";
+  const question =
+    typeof body.question === "string" ? body.question.trim() : "";
   if (question.length < MIN_CHARS) throw new InputError("Type your question.");
   if (question.length > MAX_CHARS) {
     throw new InputError(`Keep the question under ${MAX_CHARS} characters.`);

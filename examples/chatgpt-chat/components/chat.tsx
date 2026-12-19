@@ -164,9 +164,7 @@ function ToolRow({
     <TraceCollapsible>
       <TraceCollapsibleTrigger>
         <TraceLine status={failed ? "error" : undefined}>
-          <TraceIcon>
-            {failed ? <WrenchIcon /> : <CircleCheckIcon />}
-          </TraceIcon>
+          <TraceIcon>{failed ? <WrenchIcon /> : <CircleCheckIcon />}</TraceIcon>
           <TraceTitle>{toolTitle(part, false)}</TraceTitle>
         </TraceLine>
       </TraceCollapsibleTrigger>
@@ -182,8 +180,15 @@ function ToolRow({
 }
 
 export function Chat() {
-  const { messages, sendMessage, setMessages, status, stop, error, clearError } =
-    useChat<GobhiMessage>({});
+  const {
+    messages,
+    sendMessage,
+    setMessages,
+    status,
+    stop,
+    error,
+    clearError,
+  } = useChat<GobhiMessage>({});
   const [draft, setDraft] = React.useState("");
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const formRef = React.useRef<HTMLFormElement>(null);

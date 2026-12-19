@@ -14,12 +14,18 @@ const MAX_PAGES = 12;
 
 /** Each line is `url | title | what the page covers`. */
 function parsePages(raw) {
-  const lines = splitItems(raw, { max: MAX_PAGES, maxChars: 300, mode: "lines" });
+  const lines = splitItems(raw, {
+    max: MAX_PAGES,
+    maxChars: 300,
+    mode: "lines",
+  });
   if (lines.length < MIN_PAGES) {
     throw new InputError(`Add at least ${MIN_PAGES} pages.`);
   }
   return lines.map((line, index) => {
-    const [url, title, summary = ""] = line.split("|").map((part) => part.trim());
+    const [url, title, summary = ""] = line
+      .split("|")
+      .map((part) => part.trim());
     if (!url || !title) {
       throw new InputError(`Line ${index + 1} needs "url | title | summary".`);
     }
@@ -29,7 +35,10 @@ function parsePages(raw) {
 
 function buildPrompt(pages) {
   const lines = pages
-    .map((page, index) => `[page ${index + 1}] ${page.url} | ${page.title} | ${page.summary}`)
+    .map(
+      (page, index) =>
+        `[page ${index + 1}] ${page.url} | ${page.title} | ${page.summary}`,
+    )
     .join("\n");
   return `You plan internal links for a site with ${pages.length} pages.
 
@@ -45,7 +54,8 @@ ${lines}`;
 }
 
 function normalize(data, pages) {
-  const list = data && typeof data === "object" && "links" in data ? data.links : data;
+  const list =
+    data && typeof data === "object" && "links" in data ? data.links : data;
   const byFrom = new Map();
   if (Array.isArray(list)) {
     for (const item of list) {
@@ -56,7 +66,14 @@ function normalize(data, pages) {
     const item = byFrom.get(index + 1);
     const to = Number(item?.to);
     const anchor = typeof item?.anchor === "string" ? item.anchor.trim() : "";
-    if (!item || !Number.isInteger(to) || to < 1 || to > pages.length || to === index + 1 || !anchor) {
+    if (
+      !item ||
+      !Number.isInteger(to) ||
+      to < 1 ||
+      to > pages.length ||
+      to === index + 1 ||
+      !anchor
+    ) {
       return null;
     }
     return {

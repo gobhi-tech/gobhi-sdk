@@ -13,7 +13,9 @@ const ROUTES = ["sales", "nurture", "discard"];
 const MAX_ICP = 300;
 
 function buildPrompt(icp, leads) {
-  const lines = leads.map((lead, index) => `[lead ${index + 1}] ${lead}`).join("\n");
+  const lines = leads
+    .map((lead, index) => `[lead ${index + 1}] ${lead}`)
+    .join("\n");
   return `You qualify inbound leads for this ideal customer:
 """
 ${icp}
@@ -33,7 +35,8 @@ ${lines}`;
 }
 
 function normalize(data, count) {
-  const list = data && typeof data === "object" && "leads" in data ? data.leads : data;
+  const list =
+    data && typeof data === "object" && "leads" in data ? data.leads : data;
   const byId = new Map();
   if (Array.isArray(list)) {
     for (const item of list) {
@@ -58,9 +61,15 @@ async function run(req, res) {
   const icp = typeof body.icp === "string" ? body.icp.trim() : "";
   if (icp.length === 0) throw new InputError("Describe your ideal customer.");
   if (icp.length > MAX_ICP) {
-    throw new InputError(`Keep the ideal customer under ${MAX_ICP} characters.`);
+    throw new InputError(
+      `Keep the ideal customer under ${MAX_ICP} characters.`,
+    );
   }
-  const leads = splitItems(body.leads, { max: 20, maxChars: 300, mode: "lines" });
+  const leads = splitItems(body.leads, {
+    max: 20,
+    maxChars: 300,
+    mode: "lines",
+  });
   const out = await runTask({
     prompt: buildPrompt(icp, leads),
     tools: TOOLS,

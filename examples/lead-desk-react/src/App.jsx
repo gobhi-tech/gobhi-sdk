@@ -23,7 +23,11 @@ const result = gobhi.chat({
 });
 const { text } = await result;`;
 
-const ROUTE_LABEL = { sales: "Send to sales", nurture: "Nurture", discard: "Discard" };
+const ROUTE_LABEL = {
+  sales: "Send to sales",
+  nurture: "Nurture",
+  discard: "Discard",
+};
 const ROUTE_TONE = { sales: "ok", nurture: "warn", discard: "bad" };
 
 function splitLeads(text) {
@@ -101,7 +105,9 @@ export function App() {
             onClick={run}
             disabled={busy || count === 0 || !icp.trim()}
           >
-            {busy ? "Qualifying…" : `Qualify ${count} lead${count === 1 ? "" : "s"}`}
+            {busy
+              ? "Qualifying…"
+              : `Qualify ${count} lead${count === 1 ? "" : "s"}`}
           </button>
           <button
             onClick={() => {
