@@ -12,7 +12,7 @@ function buildPrompt(lines) {
     .join("\n");
   return `You are a live sales coach. Read the call so far and judge the moment after the prospect's last line.
 
-Make three decision calls in parallel in a single step. If that is not possible, write one short script with gobhi_run_tool_script and Promise.all.
+Run all three decision calls concurrently in one gobhi_run_tool_script step with Promise.all, returning only the compact results:
 - gemini_decision_choose: the call stage, one of ${STAGES.map((s) => `"${s}"`).join(", ")}
 - gemini_decision_choose: the strongest objection raised so far, one of ${OBJECTIONS.map((o) => `"${o}"`).join(", ")}
 - gemini_decision_score: how likely this deal closes, 0 to 10

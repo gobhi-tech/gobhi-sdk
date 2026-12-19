@@ -37,7 +37,7 @@ For every email decide:
 - urgent: true if it needs a reply today, otherwise false
 - priority: an integer from 1 (lowest) to 5 (highest)
 
-Use the decision tools for these calls: gemini_decision_choose for the bucket, gemini_decision_yes_or_no for urgent, and gemini_decision_score for priority (5 levels, lowest first). Make the calls for all emails in parallel in a single step. If that is not possible, write one short script with gobhi_run_tool_script and Promise.all. Do not spend one step per email.
+Use the decision tools for these calls: gemini_decision_choose for the bucket, gemini_decision_yes_or_no for urgent, and gemini_decision_score for priority (5 levels, lowest first). Run every call in a single gobhi_run_tool_script step with Promise.all, returning only the compact fields needed per email.
 
 Reply with only JSON, no markdown:
 {"results":[{"id":1,"bucket":"action","urgent":true,"priority":4,"reason":"one short sentence"}]}

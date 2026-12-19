@@ -51,94 +51,91 @@ const DIMENSIONS = {
   },
 };
 
-/** Parallel runs. Each run labels one ad with four decision calls. */
-const CONCURRENCY = 5;
+function buildPrompt() {
+  const ads = ADS.map((ad) => `[ad ${ad.id}] ${ad.brand}: ${ad.text}`).join("\n");
+  const dimensions = Object.entries(DIMENSIONS)
+    .map(
+      ([name, dim]) =>
+        `- ${name}: question=${JSON.stringify(dim.question)}, options=${JSON.stringify(dim.options)}`,
+    )
+    .join("\n");
+  return `Tear down this swipe file of ${ADS.length} ads by labeling every ad on all ${Object.keys(DIMENSIONS).length} dimensions with gemini_decision_choose.
 
-function callsFor(ad) {
-  return Object.values(DIMENSIONS).map((dim) => ({
-    state: ad.text,
-    question: dim.question,
-    options: dim.options,
-  }));
+For each ad and each dimension, pass the ad's text as state and use the dimension's options map:
+${dimensions}
+
+Ads:
+${ads}
+
+Reply briefly once all ${ADS.length * Object.keys(DIMENSIONS).length} decisions have run.`;
 }
 
-function buildPrompt(ad) {
-  return `Label one ad on ${Object.keys(DIMENSIONS).length} dimensions.
-
-Call gemini_decision_choose ${Object.keys(DIMENSIONS).length} times, all in parallel in a single step, with exactly these arguments. Do not change them:
-${callsFor(ad)
-  .map((call) => JSON.stringify(call))
-  .join("\n")}
-
-When the calls return, reply with the word "done". Do not call any tool twice.`;
-}
-
-/** Which dimension a choose call answered, from its option names. */
+/** Which dimension a choose call answered, from its option names (or question). */
 function dimensionOf(args) {
   const keys = Object.keys(args?.options ?? {}).sort().join("|");
-  return Object.keys(DIMENSIONS).find(
+  const exact = Object.keys(DIMENSIONS).find(
     (name) => Object.keys(DIMENSIONS[name].options).sort().join("|") === keys,
+  );
+  if (exact) return exact;
+  const q = String(args?.question ?? "").toLowerCase();
+  if (q.includes("hook") || q.includes("open")) return "hook";
+  if (q.includes("offer")) return "offer";
+  if (q.includes("action") || q.includes("cta")) return "cta";
+  if (q.includes("stage") || q.includes("funnel")) return "stage";
+  return undefined;
+}
+
+/** Which ad a choose call was about, from the state passed to the tool. */
+function adOf(state) {
+  if (state && typeof state === "object" && !Array.isArray(state)) {
+    const byId = ADS.find((ad) => ad.id === Number(state.id));
+    if (byId) return byId;
+    state = JSON.stringify(state);
+  }
+  const text = String(state ?? "").trim();
+  if (!text) return undefined;
+  return (
+    ADS.find((ad) => text === ad.text || text.includes(ad.text)) ??
+    ADS.find((ad) => text.length >= 24 && ad.text.includes(text)) ??
+    ADS.find((ad) => new RegExp(`\\bad\\s*#?${ad.id}\\b`, "i").test(text))
   );
 }
 
 /** Labels come only from decision tool outputs, never from the agent's text. */
-function labelsFrom(decisions) {
-  const labels = {};
+function labelsByAd(decisions) {
+  const byAd = new Map(ADS.map((ad) => [ad.id, {}]));
   for (const decision of decisions) {
+    const ad = adOf(decision.arguments?.state);
     const name = dimensionOf(decision.arguments);
     const choice = decision.output?.choice;
-    if (!name || typeof choice !== "string") continue;
+    if (!ad || !name || typeof choice !== "string") continue;
     if (!Object.hasOwn(DIMENSIONS[name].options, choice)) continue;
     const confidence = Number(decision.output?.probabilities?.[choice]);
-    labels[name] = {
+    byAd.get(ad.id)[name] = {
       value: choice,
       confidence: Number.isFinite(confidence) ? confidence : null,
     };
   }
-  return labels;
-}
-
-async function mapLimit(items, limit, fn) {
-  const results = new Array(items.length);
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const index = next++;
-      results[index] = await fn(items[index]).then(
-        (value) => ({ status: "fulfilled", value }),
-        (reason) => ({ status: "rejected", reason }),
-      );
-    }
-  });
-  await Promise.all(workers);
-  return results;
+  return byAd;
 }
 
 async function run(req, res) {
   checkRate(req);
-  const signal = abortOnClose(res);
-  const outcomes = await mapLimit(ADS, CONCURRENCY, (ad) =>
-    runTask({ prompt: buildPrompt(ad), tools: TOOLS, signal, json: false }),
-  );
-  if (outcomes.every((outcome) => outcome.status === "rejected")) {
-    throw outcomes[0].reason;
-  }
+  const out = await runTask({
+    prompt: buildPrompt(),
+    tools: TOOLS,
+    signal: abortOnClose(res),
+    json: false,
+  });
 
-  const toolCalls = {};
+  const byAd = labelsByAd(out.decisions);
   const dimensions = Object.keys(DIMENSIONS);
-  const ads = ADS.map((ad, index) => {
-    const outcome = outcomes[index];
-    const labels = outcome.status === "fulfilled" ? labelsFrom(outcome.value.decisions) : {};
-    if (outcome.status === "fulfilled") {
-      for (const [tool, n] of Object.entries(outcome.value.toolCalls)) {
-        toolCalls[tool] = (toolCalls[tool] ?? 0) + n;
-      }
-    }
+  const ads = ADS.map((ad) => {
+    const labels = byAd.get(ad.id) ?? {};
     return {
       ...ad,
       labels,
       complete: dimensions.every((name) => labels[name]),
-      ...(outcome.status === "rejected" ? { error: "This ad's run failed." } : {}),
     };
   });
 
@@ -156,7 +153,7 @@ async function run(req, res) {
     ads,
     counts,
     coverage: { labeled, total: ADS.length * dimensions.length },
-    toolCalls,
+    toolCalls: out.toolCalls,
   });
 }
 

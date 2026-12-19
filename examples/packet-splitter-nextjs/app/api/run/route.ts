@@ -93,7 +93,7 @@ For every page decide:
 - starts_new_document: true if this page is the first page of a different document than the previous page, otherwise false. Page 1 always starts a document. A page marked "continued" or "page 2 of 2" belongs to the previous document.
 - title: a short title for the document this page belongs to
 
-Use gemini_decision_choose for the type and gemini_decision_yes_or_no for starts_new_document. For starts_new_document pass the previous page and this page together as the state. Make the calls for all pages in parallel in a single step. If that is not possible, write one short script with gobhi_run_tool_script and Promise.all.
+Use gemini_decision_choose for the type and gemini_decision_yes_or_no for starts_new_document. For starts_new_document pass the previous page and this page together as the state. Batch all calls in one gobhi_run_tool_script step with Promise.all and return only the compact fields per page.
 
 Reply with only JSON, no markdown:
 {"pages":[{"page":1,"type":"invoice","starts_new_document":true,"title":"Invoice INV-2041"}]}

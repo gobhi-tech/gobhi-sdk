@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 
-const SNIPPET = `// server/api.mjs (Node). One run per ad. The key never reaches the browser.
+const SNIPPET = `// server/api.mjs (Node). One turn for all 10 ads; the agent batches via gobhi_run_tool_script.
 const result = gobhi.chat({
   agent: process.env.GOBHI_AGENT,
   endUserId: "demo-user",
-  message: buildPrompt(ad), // "call gemini_decision_choose for hook, offer, CTA, stage"
+  message: buildPrompt(ads), // "label every ad on hook, offer, CTA, stage"
   platform: { tools: ["gemini_decision_choose"] },
 });
 

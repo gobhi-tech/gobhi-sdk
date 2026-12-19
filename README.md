@@ -184,6 +184,16 @@ Or copy `skills/` into the app. Start with [`skills/gobhi/SKILL.md`](skills/gobh
 
 [`examples/next-js`](examples/next-js) is a Next.js chat app using [shadcn AI Elements](https://ui.shadcn.com/docs/ai-elements). It streams a Gobhi agent through `useChat`. Copy `.env.example` to `.env.local` and see that folder's README.
 
+### Chat apps
+
+Three more chat apps share that setup and pin a model. `chatgpt-chat` and `claude-chat` are one plain conversation each. `grok-bots` lets you make several Grok bots, each with its own persona and its own saved conversation.
+
+| Folder | Model | What it does |
+| --- | --- | --- |
+| [`chatgpt-chat`](examples/chatgpt-chat) | `openai/gpt-5` | Plain streaming chat pinned to an OpenAI model |
+| [`claude-chat`](examples/claude-chat) | `anthropic/claude-sonnet-5.5` | Plain streaming chat pinned to an Anthropic model |
+| [`grok-bots`](examples/grok-bots) | `spacexai/grok-*` | Many bots, one chat each, each with a BoopFace avatar that reacts to the chat. Bot list lives in local storage and the server validates every persona and model |
+
 ### Demo apps
 
 Ten small public demos, each in its own folder with a frontend and a backend. Every demo calls Gobhi from its server, so the `gb_agent_…` key stays in `.env` and the browser only talks to the demo's own `/api/*` routes. Each folder has a README with setup steps and the agent tools to enable.
@@ -201,7 +211,7 @@ Ten small public demos, each in its own folder with a frontend and a backend. Ev
 | [`link-planner-html`](examples/link-planner-html) | Plain HTML | Suggests internal links with anchor text and exports a CSV |
 | [`help-router-html`](examples/help-router-html) | Plain HTML | Picks the right help article and returns it word for word |
 
-The demos depend on `gobhi-sdk` through `file:../..`, so run `npm install && npm run build` in the repo root once before installing a demo. Live runs also need the platform decision tools enabled on the agent and `AI_GATEWAY_API_KEY` on the Gobhi backend.
+Each demo installs the published `gobhi-sdk` from npm (pinned to `0.1.0-beta.3`), so you can copy a folder out of this repo and it still works. Live runs also need the platform decision tools enabled on the agent and `AI_GATEWAY_API_KEY` on the Gobhi backend.
 
 ## Publish
 

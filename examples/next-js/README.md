@@ -6,14 +6,7 @@ The page is a message thread: each turn is a Message inside Message Scroller, re
 
 ## Run
 
-From the SDK root, install and build once:
-
-```bash
-npm install
-npm run build
-```
-
-Then, in this folder:
+Install `gobhi-sdk` from npm and start the app:
 
 ```bash
 cp .env.example .env.local

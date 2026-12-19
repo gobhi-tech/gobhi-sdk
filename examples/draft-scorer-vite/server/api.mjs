@@ -13,7 +13,7 @@ function buildPrompt(draft) {
 - specificity: does it use concrete details, numbers, or names instead of vague claims?
 - call_to_action: is the next step obvious and easy?
 
-Use gemini_decision_score once per criterion. Make all four calls in parallel in a single step. If that is not possible, write one short script with gobhi_run_tool_script and Promise.all.
+Use gemini_decision_score once per criterion and run all four calls concurrently in one gobhi_run_tool_script step with Promise.all, returning only the compact scores.
 
 Then rewrite only the weakest criterion: give one improved sentence the author can paste in.
 

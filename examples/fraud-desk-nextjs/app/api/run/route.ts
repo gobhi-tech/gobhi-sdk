@@ -28,7 +28,7 @@ function numbered(items: string[], ids?: number[]) {
 function decisionPrompt(messages: string[]) {
   return `You are a fraud desk. There are ${messages.length} messages below, each with an id in square brackets.
 
-For every message ask: "Is this message fraud, phishing, or a scam?" Use the gemini_decision_yes_or_no tool for each message, passing the message as the state. Make the calls for all messages in parallel in a single step. If that is not possible, write one short script with gobhi_run_tool_script and Promise.all.
+For every message ask: "Is this message fraud, phishing, or a scam?" Use the gemini_decision_yes_or_no tool for each message, passing the message as the state, and batch all calls in one gobhi_run_tool_script step with Promise.all.
 
 Reply with only JSON, no markdown. fraud_probability is the probability the tool returned (0 to 1):
 {"results":[{"id":1,"fraud_probability":0.97,"reason":"one short sentence"}]}

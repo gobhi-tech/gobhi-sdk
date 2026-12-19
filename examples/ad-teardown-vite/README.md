@@ -9,7 +9,7 @@ Inspired by the ad-library and swipe-file builds on Made with Jev.
 - A Vite + React frontend with a small Node backend. `npm run dev` serves `/api/*` through a Vite plugin. `npm start` serves `dist/` and `/api/*` from `server/index.mjs`.
 - The agent key lives in `.env` and is read only in `server/gobhi.mjs`. The browser only calls `/api/ads` and `/api/run`.
 - The server owns the swipe file, so visitors cannot send their own text through your key.
-- One small run per ad (five at a time), each with four parallel `gemini_decision_choose` calls. One large run with 40 calls tends to stop partway.
+- One `gobhi.chat()` turn for the whole swipe file. The agent decides how to orchestrate the 40 `gemini_decision_choose` calls (parallelizing them via `gobhi_run_tool_script`).
 - Labels are read from the decision tool results (`tool-completed` events in `result.fullStream`), not from the agent's reply. The page shows how many of the 40 labels came from Gobhi, and hovering a label shows the decision model's confidence.
 
 ## Run
@@ -41,6 +41,6 @@ Click **Tear down the swipe file**. Then click a label such as `free trial` or `
 
 ## Public deploy
 
-`RATE_LIMIT_PER_MIN` caps clicks per visitor IP (default 12). One click starts ten Gobhi runs and creates ten chats for `GOBHI_END_USER_ID`. Keep `.env` out of git.
+`RATE_LIMIT_PER_MIN` caps runs per visitor IP (default 12). One click sends a single Gobhi turn for all ten ads. Keep `.env` out of git.
 
-`tool-completed` events come from the `gobhi-sdk` in this repo (`file:../..`). If you install the published `0.1.0-beta.2` instead, no labels arrive.
+This demo needs `gobhi-sdk` `0.1.0-beta.3` or newer, because the labels come from `tool-completed` events. With `0.1.0-beta.2` or older, no labels arrive.
