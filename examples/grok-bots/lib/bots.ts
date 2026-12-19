@@ -7,8 +7,9 @@
  */
 
 export const GROK_MODELS = [
+  { id: "spacexai/grok-4.7", label: "Grok 4.7" },
+  { id: "spacexai/grok-4.6", label: "Grok 4.6" },
   { id: "spacexai/grok-4.3", label: "Grok 4.3" },
-  { id: "spacexai/grok-4.20-reasoning", label: "Grok 4.20 reasoning" },
   { id: "spacexai/grok-4.20-non-reasoning", label: "Grok 4.20 fast replies" },
 ] as const;
 
