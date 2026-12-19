@@ -91,7 +91,7 @@ export class GobhiClient {
       throw new GobhiError("apiKey is required");
     }
     this.apiKey = options.apiKey.trim();
-    this.baseURL = (options.baseURL ?? "https://api.gobhi.com").replace(
+    this.baseURL = (options.baseURL ?? "https://www.gobhi.tech").replace(
       /\/$/,
       "",
     );
@@ -325,10 +325,14 @@ export class GobhiClient {
       }
     })();
 
+    const textPromise = final.promise.then((r) => r.text);
+    // Same guard as above: a failed run must not crash callers that only read `fullStream`.
+    void textPromise.catch(() => {});
+
     const result: ChatStreamResult = {
       textStream: textQueue,
       fullStream: fullQueue,
-      text: final.promise.then((r) => r.text),
+      text: textPromise,
       chatId: chatIdDeferred.promise,
       runId: runIdDeferred.promise,
       then(onfulfilled, onrejected) {

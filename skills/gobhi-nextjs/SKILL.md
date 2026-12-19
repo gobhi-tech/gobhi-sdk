@@ -14,7 +14,7 @@ Server-only:
 ```bash
 GOBHI_API_KEY=gb_agent_…
 GOBHI_AGENT=agent_123
-GOBHI_BASE_URL=https://api.gobhi.com
+GOBHI_BASE_URL=https://www.gobhi.tech
 ```
 
 Never use `NEXT_PUBLIC_` for the API key.

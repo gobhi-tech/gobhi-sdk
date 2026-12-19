@@ -8,3 +8,7 @@ coverage/
 npm-debug.log*
 .vite/
 *.tgz
+
+# Example apps: ignore lockfiles
+examples/**/yarn.lock
+examples/**/package-lock.json

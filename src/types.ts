@@ -107,7 +107,7 @@ export type ChatStreamResult = PromiseLike<ChatResult> & {
 
 export type CreateGobhiOptions = {
   apiKey: string;
-  /** Default https://api.gobhi.com — override for self-host / staging. */
+  /** Default https://www.gobhi.tech — override for self-host / staging. */
   baseURL?: string;
   fetch?: typeof fetch;
 };

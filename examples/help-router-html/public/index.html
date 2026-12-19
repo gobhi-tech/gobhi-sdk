@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Help router · Built with Gobhi</title>
+    <meta
+      name="description"
+      content="Gobhi picks the right help article for a customer question and the server returns the article word for word."
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">Built with Gobhi · Plain HTML</p>
+      <h1>Help router</h1>
+      <p class="lead">
+        Ask a support question. Gobhi picks the matching help article, and your
+        server returns that article word for word. The model never writes the
+        policy.
+      </p>
+
+      <div class="panel">
+        <label for="question">Your question</label>
+        <input id="question" type="text" maxlength="300" />
+        <div class="row" id="chips"></div>
+        <div class="row">
+          <button id="run" class="primary">Find the answer</button>
+        </div>
+        <p id="error" class="error" hidden></p>
+      </div>
+
+      <section id="answer" hidden>
+        <h2 id="answer-title"></h2>
+        <div class="panel">
+          <p id="answer-body"></p>
+          <p id="answer-why" class="muted"></p>
+        </div>
+        <p id="trace" class="trace"></p>
+      </section>
+
+      <section class="snippet">
+        <h2>The whole integration</h2>
+        <pre>// server/api.mjs (Node). The key never reaches the browser.
+const result = gobhi.chat({
+  agent: process.env.GOBHI_AGENT,
+  endUserId: "demo-user",
+  message: buildPrompt(question), // "pick one article id or none, as JSON"
+  platform: { tools: ["gemini_decision_choose"] },
+});
+const { text } = await result;
+// Return ARTICLES.find(a => a.id === picked.article).body from your own data.</pre>
+      </section>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "gobhi-link-planner-html",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch server/index.mjs",
+    "start": "node server/index.mjs"
+  },
+  "dependencies": {
+    "gobhi-sdk": "file:../.."
+  }
+}

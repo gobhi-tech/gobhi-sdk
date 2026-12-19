@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Fill in `GOBHI_API_KEY` and `GOBHI_AGENT`. Point `GOBHI_BASE_URL` at a local Gobhi backend (`http://localhost:3000`) or `https://api.gobhi.com`.
+Fill in `GOBHI_API_KEY` and `GOBHI_AGENT`. Point `GOBHI_BASE_URL` at a local Gobhi backend (`http://localhost:3000`) or `https://www.gobhi.tech`.
 
 The key is read only in the route handler. Follow-up messages reuse the chat id Gobhi returns, and this browser keeps a stable end user id in local storage.
 

@@ -33,7 +33,7 @@ import { createGobhi } from "gobhi-sdk";
 
 export const gobhi = createGobhi({
   apiKey: process.env.GOBHI_API_KEY!,
-  // baseURL: process.env.GOBHI_BASE_URL, // default https://api.gobhi.com
+  // baseURL: process.env.GOBHI_BASE_URL, // default https://www.gobhi.tech
 });
 ```
 
