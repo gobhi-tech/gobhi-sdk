@@ -41,11 +41,6 @@ export function cleanEndUserId(value: unknown) {
   );
 }
 
-export function cleanChatId(value: unknown) {
-  const text = typeof value === "string" ? value.trim() : "";
-  return text.slice(0, 200) || undefined;
-}
-
 /** Turn any thrown value into a safe JSON error response. */
 export function fail(error: unknown): Response {
   let status = 500;

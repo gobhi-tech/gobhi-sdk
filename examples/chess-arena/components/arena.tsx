@@ -3,11 +3,12 @@
 import * as React from "react";
 import { Chess, type Color, type PieceSymbol, type Square } from "chess.js";
 
-import type { MoveResponse } from "@/app/api/move/route";
+import type { MoveResponse, MoveUsage } from "@/app/api/move/route";
 import { Board, Piece } from "@/components/board";
 import { colorName, outcome } from "@/lib/game";
 import {
   CHESS_MODELS,
+  isDecisionModel,
   MODEL_FAMILIES,
   modelLabel,
   type ChessModelId,
@@ -33,6 +34,7 @@ type MoveRecord = {
   attempts?: number;
   fallback?: boolean;
   reply?: string;
+  usage?: MoveUsage;
 };
 
 type Thinking = { color: Color; model: ChessModelId; since: number };
@@ -40,7 +42,6 @@ type Thinking = { color: Color; model: ChessModelId; since: number };
 type Live = {
   setup: Setup;
   records: MoveRecord[];
-  chatIds: Partial<Record<Color, string>>;
 };
 
 const DEFAULT_SETUP: Setup = {
@@ -104,6 +105,54 @@ function pgnFor(records: MoveRecord[], setup: Setup) {
 
 function formatMs(ms: number) {
   return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+}
+
+function formatCost(usd: number) {
+  if (usd === 0) return "$0";
+  return usd < 0.01 ? `$${usd.toFixed(5)}` : `$${usd.toFixed(3)}`;
+}
+
+type SideStats = {
+  moves: number;
+  avgMs: number;
+  /** Share of moves that were legal on the first ask. */
+  firstTry: number;
+  random: number;
+  tokens: number;
+  /** Null when no move had a known price. */
+  cost: number | null;
+};
+
+/** Per-side numbers for comparing chat models with decision players. */
+function sideStats(records: MoveRecord[], color: Color): SideStats | null {
+  const mine = records.filter(
+    (record) => record.color === color && record.by !== "human",
+  );
+  if (mine.length === 0) return null;
+  let ms = 0;
+  let firstTry = 0;
+  let random = 0;
+  let tokens = 0;
+  let cost: number | null = null;
+  for (const record of mine) {
+    ms += record.ms ?? 0;
+    if (!record.fallback && (record.attempts ?? 1) === 1) firstTry += 1;
+    if (record.fallback) random += 1;
+    if (record.usage) {
+      tokens += record.usage.inputTokens + record.usage.outputTokens;
+      if (record.usage.costUsd !== null) {
+        cost = (cost ?? 0) + record.usage.costUsd;
+      }
+    }
+  }
+  return {
+    moves: mine.length,
+    avgMs: Math.round(ms / mine.length),
+    firstTry: firstTry / mine.length,
+    random,
+    tokens,
+    cost,
+  };
 }
 
 const VALUES: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -282,7 +331,6 @@ export function Arena() {
   const [live, setLive] = React.useState<Live>({
     setup: DEFAULT_SETUP,
     records: [],
-    chatIds: {},
   });
   const [draft, setDraft] = React.useState<Setup>(DEFAULT_SETUP);
   const [thinking, setThinking] = React.useState<Thinking | null>(null);
@@ -356,7 +404,6 @@ export function Arena() {
         body: JSON.stringify({
           moves: current.records.map((record) => record.san),
           model,
-          chatId: current.chatIds[color],
           endUserId: endUserId(),
         }),
       });
@@ -367,7 +414,6 @@ export function Arena() {
       const latest = liveRef.current;
       commit({
         ...latest,
-        chatIds: { ...latest.chatIds, [color]: move.chatId },
         records: [
           ...latest.records,
           {
@@ -380,6 +426,7 @@ export function Arena() {
             attempts: move.attempts,
             fallback: move.fallback,
             reply: move.reply,
+            usage: move.usage,
           },
         ],
       });
@@ -401,7 +448,7 @@ export function Arena() {
     setPaused(false);
     setError(null);
     setFlipped(false);
-    commit({ setup: next, records: [], chatIds: {} });
+    commit({ setup: next, records: [] });
     advance();
   }
 
@@ -531,8 +578,9 @@ export function Arena() {
         <div className="flex flex-col gap-1">
           <h1 className="text-lg font-semibold">Chess Arena</h1>
           <p className="text-sm text-[#9aa1b4]">
-            Play a model, or watch two models play each other. Every AI move is
-            one Gobhi agent run.
+            Play a model, or watch two models play each other. Chat models move
+            with a Gobhi completion. Decision API players pick from the legal
+            moves, so they never play an illegal one.
           </p>
         </div>
 
@@ -692,6 +740,8 @@ export function Arena() {
           ) : null}
         </div>
 
+        <StatsPanel records={live.records} setup={setup} />
+
         <div className="flex min-h-0 flex-col rounded-xl bg-[#262b39] ring-1 ring-white/5">
           <div className="flex items-center justify-between px-4 pt-3 pb-2 text-xs font-medium text-[#9aa1b4]">
             <span>Moves</span>
@@ -756,11 +806,75 @@ function MoveCell({ record }: { record: MoveRecord }) {
         ) : null}
       </span>
       {record.by !== "human" ? (
-        <span className="text-[11px] text-[#6f7689]">
+        <span
+          className="text-[11px] text-[#6f7689]"
+          title={record.reply ? `Reply: ${record.reply}` : undefined}
+        >
           {modelLabel(record.by)}
           {record.ms !== undefined ? ` · ${formatMs(record.ms)}` : ""}
+          {record.usage?.costUsd != null
+            ? ` · ${formatCost(record.usage.costUsd)}`
+            : ""}
         </span>
       ) : null}
     </span>
+  );
+}
+
+/** Side-by-side numbers, so a chat model and a decision player can be compared. */
+function StatsPanel({ records, setup }: { records: MoveRecord[]; setup: Setup }) {
+  const sides = (["w", "b"] as const)
+    .filter((color) => isAi(setup, color))
+    .map((color) => ({ color, stats: sideStats(records, color) }));
+  if (!sides.some((side) => side.stats)) return null;
+
+  const rows: Array<{ label: string; value: (stats: SideStats) => string }> = [
+    { label: "Moves", value: (stats) => String(stats.moves) },
+    { label: "Avg time", value: (stats) => formatMs(stats.avgMs) },
+    {
+      label: "Legal first try",
+      value: (stats) => `${Math.round(stats.firstTry * 100)}%`,
+    },
+    { label: "Random moves", value: (stats) => String(stats.random) },
+    { label: "Tokens", value: (stats) => stats.tokens.toLocaleString() },
+    {
+      label: "Cost",
+      value: (stats) => (stats.cost === null ? "n/a" : formatCost(stats.cost)),
+    },
+  ];
+
+  return (
+    <div className="rounded-xl bg-[#262b39] p-4 text-xs ring-1 ring-white/5">
+      <table className="w-full tabular-nums">
+        <thead>
+          <tr className="text-[#9aa1b4]">
+            <th className="pb-2 text-left font-medium">This game</th>
+            {sides.map(({ color }) => (
+              <th key={color} className="pb-2 text-right font-medium">
+                <span className="block text-[#e7e9ef]">
+                  {modelLabel(setup.models[color])}
+                </span>
+                <span className="font-normal">
+                  {colorName(color)}
+                  {isDecisionModel(setup.models[color]) ? " · Decision API" : ""}
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.label} className="border-t border-white/5">
+              <td className="py-1 text-[#9aa1b4]">{row.label}</td>
+              {sides.map(({ color, stats }) => (
+                <td key={color} className="py-1 text-right">
+                  {stats ? row.value(stats) : "–"}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

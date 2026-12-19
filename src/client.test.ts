@@ -793,6 +793,7 @@ describe("createGobhi().decisions", () => {
       state: "Angry customer",
       question: "Urgency?",
       levels: ["Low", "High"],
+      model: "google/gemini-decision-1",
     });
 
     const bodies = fetchImpl.mock.calls.map(([, init]) =>
@@ -802,6 +803,10 @@ describe("createGobhi().decisions", () => {
       type: "choose",
       options: { refund: "Refund", replace: "Replace" },
     });
-    expect(bodies[1]).toMatchObject({ type: "score", levels: ["Low", "High"] });
+    expect(bodies[1]).toMatchObject({
+      type: "score",
+      levels: ["Low", "High"],
+      model: "google/gemini-decision-1",
+    });
   });
 });

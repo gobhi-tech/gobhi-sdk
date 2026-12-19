@@ -26,6 +26,7 @@ export type {
   GetChatInput,
   GobhiCapabilities,
   GobhiClientTool,
+  GobhiDecisionModel,
   GobhiModel,
   GobhiModelSettings,
   GobhiModelSettingsPayload,

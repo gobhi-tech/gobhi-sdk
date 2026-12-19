@@ -53,18 +53,22 @@ export const CHESS_MODELS = [
     kind: "chat",
   },
   {
-    id: "decision/chatgpt",
-    label: "ChatGPT Decision",
+    id: "openai/gpt-6-luna-decisions",
+    label: "GPT-6 Luna Decisions",
     family: "Decision API",
     kind: "decision",
-    provider: "chatgpt",
   },
   {
-    id: "decision/gemini",
-    label: "Gemini Decision",
+    id: "google/gemini-decision-2",
+    label: "Gemini Decision 2",
     family: "Decision API",
     kind: "decision",
-    provider: "gemini",
+  },
+  {
+    id: "google/gemini-decision-1",
+    label: "Gemini Decision 1",
+    family: "Decision API",
+    kind: "decision",
   },
 ] as const;
 
@@ -87,8 +91,7 @@ export function modelLabel(id: string) {
   return CHESS_MODELS.find((model) => model.id === id)?.label ?? id;
 }
 
-/** `"chatgpt"` or `"gemini"` for decision players, null for chat models. */
-export function decisionProvider(id: ChessModelId) {
-  const model = CHESS_MODELS.find((item) => item.id === id);
-  return model && model.kind === "decision" ? model.provider : null;
+/** Decision players pick from the legal moves with the decisions API. */
+export function isDecisionModel(id: ChessModelId) {
+  return CHESS_MODELS.some((item) => item.id === id && item.kind === "decision");
 }

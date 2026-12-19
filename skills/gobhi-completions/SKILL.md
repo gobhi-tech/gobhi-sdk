@@ -60,7 +60,7 @@ const urgency = await gobhi.decisions.score({
 
 - `state` is text or JSON. Keep it to what the question needs.
 - `choose` takes 2 to 255 options (name to description). `score` takes 2 to 10 levels, lowest first.
-- `provider` is `"chatgpt"` (default) or `"gemini"`.
+- `provider` is `"chatgpt"` (default) or `"gemini"`. Pass `model` for a specific decision model: `google/gemini-decision-2` (Gemini default), `google/gemini-decision-1`, or `openai/gpt-6-luna-decisions`.
 - Every result is `{ runId, type, model, answer, usage }`.
 - Threshold on `probability` or `probabilities` for risky actions instead of trusting `yes` alone.
 

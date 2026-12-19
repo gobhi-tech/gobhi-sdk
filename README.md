@@ -166,6 +166,8 @@ const urgency = await gobhi.decisions.score({
 
 `choose` takes 2 to 255 options, and `score` takes 2 to 10 levels, lowest first. Every result includes `runId`, `model`, and `usage`.
 
+Gemini has two decision models: `google/gemini-decision-2` (the default for `provider: "gemini"`) and `google/gemini-decision-1`. Pass `model` to pick one. ChatGPT uses `openai/gpt-6-luna-decisions`.
+
 ## Chats & messages
 
 ```ts
@@ -313,7 +315,7 @@ Ten small public demos, each in its own folder with a frontend and a backend. Ev
 | [`link-planner-html`](examples/link-planner-html)           | Plain HTML      | Suggests internal links with anchor text and exports a CSV                  |
 | [`help-router-html`](examples/help-router-html)             | Plain HTML      | Picks the right help article and returns it word for word                   |
 
-Each demo installs the published `gobhi-sdk` from npm (pinned to `0.1.0-beta.4`), so you can copy a folder out of this repo and it still works. Live runs also need the platform decision tools enabled on the agent and `AI_GATEWAY_API_KEY` on the Gobhi backend.
+Each demo installs the published `gobhi-sdk` from npm (pinned to `0.1.0-beta.5`), so you can copy a folder out of this repo and it still works. Live runs also need the platform decision tools enabled on the agent and `AI_GATEWAY_API_KEY` on the Gobhi backend.
 
 ## Publish
 

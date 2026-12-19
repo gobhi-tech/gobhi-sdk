@@ -627,6 +627,7 @@ export class GobhiClient {
         state: input.state,
         question: input.question,
         ...(input.provider ? { provider: input.provider } : {}),
+        ...(input.model?.trim() ? { model: input.model.trim() } : {}),
         ...(input.endUserId?.trim()
           ? { end_user_id: input.endUserId.trim() }
           : {}),

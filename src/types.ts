@@ -364,6 +364,13 @@ export type CompletionStreamResult = PromiseLike<CompletionResult> & {
   readonly runId: Promise<string>;
 };
 
+/** Decision models Gobhi offers. Other strings are passed through. */
+export type GobhiDecisionModel =
+  | "google/gemini-decision-2"
+  | "google/gemini-decision-1"
+  | "openai/gpt-6-luna-decisions"
+  | (string & {});
+
 /** Text, or JSON-serializable data, that the decision is about. */
 export type DecisionState = string | Record<string, unknown> | unknown[];
 
@@ -373,6 +380,11 @@ type DecisionInputBase = {
   question: string;
   /** Decision model family. Default `chatgpt`. */
   provider?: "chatgpt" | "gemini";
+  /**
+   * A specific decision model, e.g. `google/gemini-decision-1`. Defaults to
+   * the provider's newest (`google/gemini-decision-2` for Gemini).
+   */
+  model?: GobhiDecisionModel;
   endUserId?: string;
   signal?: AbortSignal;
 };
