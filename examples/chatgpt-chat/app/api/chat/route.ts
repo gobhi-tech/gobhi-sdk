@@ -16,6 +16,8 @@ type ChatRequest = {
   messages?: UIMessage<GobhiMetadata>[];
   chatId?: string;
   endUserId?: string;
+  /** Think harder and stream the model's reasoning. */
+  thinking?: boolean;
 };
 
 function listEnv(name: string) {
@@ -26,14 +28,16 @@ function listEnv(name: string) {
 }
 
 /** This app is a ChatGPT chat, so the model is pinned unless you override it. */
-const DEFAULT_MODEL = "openai/gpt-5";
+const DEFAULT_MODEL = "openai/gpt-6.2-sol";
 
-function platformFromEnv(): GobhiPlatformInput {
+function platformFromEnv(thinking: boolean): GobhiPlatformInput {
   const models = listEnv("GOBHI_MODELS");
   const tools = listEnv("GOBHI_TOOLS");
   return {
     ...(models.length > 1 ? { models } : { model: models[0] ?? DEFAULT_MODEL }),
     ...(tools.length > 0 ? { tools } : {}),
+    // Gobhi snaps "none" to the lowest level on models that always think.
+    settings: { reasoning: thinking ? "high" : "none" },
   };
 }
 
@@ -84,6 +88,7 @@ export async function POST(request: Request) {
     process.env.GOBHI_END_USER_ID?.trim() ||
     "example-user";
   const chatId = body.chatId?.trim() || undefined;
+  const thinking = body.thinking === true;
   const baseURL = process.env.GOBHI_BASE_URL?.trim() || undefined;
 
   const gobhi = createGobhi({ apiKey, baseURL });
@@ -91,6 +96,7 @@ export async function POST(request: Request) {
     execute: async ({ writer }) => {
       const metadata: GobhiMetadata = {};
       let openTextId: string | null = null;
+      let openReasoningId: string | null = null;
       const pendingTools: string[] = [];
       let finished = false;
 
@@ -102,7 +108,14 @@ export async function POST(request: Request) {
         });
       };
 
+      const endReasoning = () => {
+        if (!openReasoningId) return;
+        writer.write({ type: "reasoning-end", id: openReasoningId });
+        openReasoningId = null;
+      };
+
       const endText = () => {
+        endReasoning();
         if (!openTextId) return;
         writer.write({ type: "text-end", id: openTextId });
         openTextId = null;
@@ -140,7 +153,8 @@ export async function POST(request: Request) {
           endUserId,
           message,
           chatId,
-          platform: platformFromEnv(),
+          platform: platformFromEnv(thinking),
+          includeReasoning: thinking,
           signal: request.signal,
           tools: {
             getTime: {
@@ -160,7 +174,18 @@ export async function POST(request: Request) {
             publish({ chatId: part.chatId });
           } else if (part.type === "run") {
             publish({ runId: part.runId });
+          } else if (part.type === "reasoning-delta") {
+            if (!openReasoningId) {
+              openReasoningId = textId();
+              writer.write({ type: "reasoning-start", id: openReasoningId });
+            }
+            writer.write({
+              type: "reasoning-delta",
+              id: openReasoningId,
+              delta: part.textDelta,
+            });
           } else if (part.type === "text-delta") {
+            endReasoning();
             settleTools();
             if (!openTextId) {
               openTextId = textId();

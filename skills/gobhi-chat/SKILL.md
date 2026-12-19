@@ -20,7 +20,7 @@ const result = gobhi.chat({
   message: "What's in my cart?",
   chatId, // omit on the first turn
   platform: {
-    models: ["openai_gpt-4o-mini"],
+    models: ["openai/gpt-6-luna"],
     tools: ["sandbox_bash"],
   },
 });
@@ -37,6 +37,7 @@ const done = await result;
 
 - `chat` / `run` — ids as soon as they exist
 - `text-delta` — token text
+- `reasoning-delta` — model thinking (only with `includeReasoning: true`)
 - `tool-started` / `tool-completed` — platform or client tools
 - `finish` — final text and ids
 
@@ -50,6 +51,8 @@ const done = await result;
 
 - `platform.model` — one model. `platform.models` — allowed set. Do not send a model outside `models`.
 - `platform.tools` — platform tool ids such as `sandbox_bash` or `gemini_decision_choose`.
+- `platform.settings` — `{ reasoning, temperature, topP, maxOutputTokens }` for every model. `platform.modelSettings` — the same, keyed by model id; keys must be in `platform.models`.
+- `includeReasoning` — stream thinking on `result.reasoningStream`.
 - `capabilities` — escape hatch for drive quota, model auto-select, and media generation.
 - `systemPrompt` — override for this call.
 - `attachments` — `{ path }` values already uploaded to the chat. See the files skill.
@@ -58,6 +61,27 @@ const done = await result;
 - `signal` — abort the request.
 
 Omit `platform` to use the agent's saved models and tools.
+
+## Reasoning and thinking
+
+```ts
+const result = gobhi.chat({
+  agent,
+  endUserId,
+  message,
+  platform: {
+    models: ["anthropic/claude-sonnet-5.5"],
+    modelSettings: { "anthropic/claude-sonnet-5.5": { reasoning: "high" } },
+  },
+  includeReasoning: true,
+});
+for await (const thought of result.reasoningStream) showThinking(thought);
+```
+
+- `reasoning: "none"` turns thinking off where the model allows it. Levels: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`.
+- Gobhi snaps unsupported levels to the nearest one and drops unsupported fields, reporting each as `run.notice`. Do not hardcode per-provider rules.
+- `gobhi.models.list()` returns each model's accepted `settings` — use it to build a settings picker.
+- Request settings layer on the agent's saved dashboard settings, field by field.
 
 ## Do not
 

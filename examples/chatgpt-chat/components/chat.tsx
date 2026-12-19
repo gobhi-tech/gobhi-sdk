@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import { useChat } from "@ai-sdk/react";
-import type { DynamicToolUIPart, UIMessage } from "ai";
+import type { DynamicToolUIPart, ReasoningUIPart, UIMessage } from "ai";
 import {
   ArrowUpIcon,
+  BrainIcon,
   CheckIcon,
   CircleCheckIcon,
   CopyIcon,
@@ -101,17 +102,23 @@ function hasVisibleContent(message: GobhiMessage) {
   return message.parts.some(
     (part) =>
       (part.type === "text" && part.text.trim().length > 0) ||
+      (part.type === "reasoning" && part.text.trim().length > 0) ||
       part.type === "dynamic-tool",
   );
 }
 
 type Block =
   | { kind: "text"; text: string }
-  | { kind: "tools"; parts: DynamicToolUIPart[] };
+  | { kind: "tools"; parts: DynamicToolUIPart[] }
+  | { kind: "reasoning"; part: ReasoningUIPart };
 
 function blocksFor(message: GobhiMessage): Block[] {
   const blocks: Block[] = [];
   for (const part of message.parts) {
+    if (part.type === "reasoning") {
+      if (part.text.trim()) blocks.push({ kind: "reasoning", part });
+      continue;
+    }
     if (part.type === "text") {
       if (!part.text) continue;
       const last = blocks.at(-1);
@@ -179,6 +186,33 @@ function ToolRow({
   );
 }
 
+function ReasoningRow({ part }: { part: ReasoningUIPart }) {
+  const running = part.state === "streaming";
+  return (
+    <Trace>
+      <TraceCollapsible defaultOpen={running}>
+        <TraceCollapsibleTrigger>
+          <TraceLine status={running ? "running" : undefined}>
+            <TraceIcon>
+              {running ? (
+                <LoaderCircleIcon className="animate-spin" />
+              ) : (
+                <BrainIcon />
+              )}
+            </TraceIcon>
+            <TraceTitle>{running ? "Thinking" : "Thought"}</TraceTitle>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent>
+          <div className="max-h-64 overflow-y-auto whitespace-pre-wrap text-sm text-muted-foreground">
+            {part.text}
+          </div>
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
+  );
+}
+
 export function Chat() {
   const {
     messages,
@@ -190,6 +224,7 @@ export function Chat() {
     clearError,
   } = useChat<GobhiMessage>({});
   const [draft, setDraft] = React.useState("");
+  const [thinking, setThinking] = React.useState(false);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const formRef = React.useRef<HTMLFormElement>(null);
   const busy = status === "submitted" || status === "streaming";
@@ -199,6 +234,7 @@ export function Chat() {
     return {
       chatId: latestChatId(messages),
       endUserId: endUserId(),
+      thinking,
     };
   }
 
@@ -227,7 +263,7 @@ export function Chat() {
           <div className="flex flex-col gap-1">
             <div className="font-medium">ChatGPT chat</div>
             <div className="text-sm text-muted-foreground">
-              Pinned to openai/gpt-5.
+              Pinned to openai/gpt-6.2-sol.
             </div>
           </div>
           <Tooltip>
@@ -315,7 +351,12 @@ export function Chat() {
                         <Message>
                           <MessageContent className="gap-3">
                             {blocks.map((block, index) =>
-                              block.kind === "tools" ? (
+                              block.kind === "reasoning" ? (
+                                <ReasoningRow
+                                  key={`${message.id}-reasoning-${index}`}
+                                  part={block.part}
+                                />
+                              ) : block.kind === "tools" ? (
                                 <Trace key={`${message.id}-tools-${index}`}>
                                   {block.parts.map((part) => (
                                     <ToolRow
@@ -408,6 +449,17 @@ export function Chat() {
                 }}
               />
               <InputGroupAddon align="block-end" className="pt-1">
+                <InputGroupButton
+                  type="button"
+                  variant={thinking ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={thinking}
+                  aria-label="Think harder"
+                  onClick={() => setThinking((value) => !value)}
+                >
+                  <BrainIcon />
+                  Think
+                </InputGroupButton>
                 {busy ? (
                   <InputGroupButton
                     type="button"

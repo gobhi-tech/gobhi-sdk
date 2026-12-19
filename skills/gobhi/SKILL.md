@@ -1,6 +1,6 @@
 ---
 name: gobhi
-description: Implement Gobhi Agent API features in a client app with gobhi-sdk. Use when adding Gobhi chat, conversations, files, client tools, stream tokens, or a Next.js Gobhi UI, or when the user mentions Gobhi, gobhi-sdk, gb_agent keys, or the Gobhi Agent API.
+description: Implement Gobhi Agent API features in a client app with gobhi-sdk. Use when adding Gobhi chat, completions, decisions, conversations, files, client tools, stream tokens, or a Next.js Gobhi UI, or when the user mentions Gobhi, gobhi-sdk, gb_agent keys, or the Gobhi Agent API.
 ---
 
 # Gobhi client skills
@@ -12,6 +12,7 @@ Use `gobhi-sdk` for every Gobhi client feature. Do not invent a second HTTP clie
 | Task                                            | Skill                                                  |
 | ----------------------------------------------- | ------------------------------------------------------ |
 | Send a message, stream a reply, continue a chat | [gobhi-chat](../gobhi-chat/SKILL.md)                   |
+| One-off completion or yes/no, choose, score     | [gobhi-completions](../gobhi-completions/SKILL.md)     |
 | List, open, archive chats and page messages     | [gobhi-conversations](../gobhi-conversations/SKILL.md) |
 | Upload, attach, list, or download chat files    | [gobhi-files](../gobhi-files/SKILL.md)                 |
 | Add app tools the agent can call                | [gobhi-client-tools](../gobhi-client-tools/SKILL.md)   |

@@ -38,7 +38,7 @@ const result = gobhi.chat({
   message: "What's in my cart?",
   platform: {
     // n+ models
-    models: ["openai_gpt-4o-mini"],
+    models: ["openai/gpt-6-luna"],
     // 100+ tools to make most from tools
     tools: ["sandbox_bash"],
   },
@@ -68,6 +68,103 @@ const { text, chatId, runId } = await result;
 ```
 
 Omit `mode` or send `"chat"` for the default 20-minute run. Send `mode: "durable"` to run a workflow agent where each tool call is a step.
+
+## Model settings — reasoning, thinking, temperature
+
+Set reasoning effort, thinking on/off, temperature, top-p, and max output tokens per call. `platform.settings` applies to every model; `platform.modelSettings` overrides it for one model (keys must be in `platform.models`). Values layer on top of the settings saved on the agent in the dashboard.
+
+```ts
+const result = gobhi.chat({
+  agent: "agent_123",
+  endUserId: "user_42",
+  message: "Plan a 3-day trip to Kyoto",
+  platform: {
+    models: ["anthropic/claude-sonnet-5.5", "openai/gpt-6-luna"],
+    settings: { reasoning: "low" },
+    modelSettings: {
+      "anthropic/claude-sonnet-5.5": {
+        reasoning: "high",
+        maxOutputTokens: 16000,
+      },
+      "openai/gpt-6-luna": { reasoning: "none", temperature: 0.2 }, // thinking off
+    },
+  },
+  includeReasoning: true, // stream the model's thinking
+});
+
+for await (const thought of result.reasoningStream)
+  process.stdout.write(thought);
+const { text } = await result;
+```
+
+`reasoning` is one of `"none"`, `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"`. Gobhi adapts settings to each model: an unsupported level snaps to the nearest one, temperature is dropped where unsupported, and max output tokens are clamped. Each adjustment arrives as a `run.notice` event. `fullStream` yields `reasoning-delta` parts when `includeReasoning` is on.
+
+Check what each model accepts with `gobhi.models.list()`:
+
+```ts
+const { models } = await gobhi.models.list({ provider: "anthropic" });
+// models[0].settings → { reasoning: ["low", …, "max"], thinking_toggle, temperature, top_p, max_output_tokens }
+```
+
+## Completions — one-off generations
+
+`gobhi.completions.create()` runs the agent's models, settings, and tools over a prompt without creating a chat. It streams like `chat()`, or you can just `await` it. Each completion shows up in analytics as a single message.
+
+```ts
+const { text, usage } = await gobhi.completions.create({
+  agent: "agent_123",
+  prompt: "Summarize this ticket in one line: …",
+  platform: { settings: { reasoning: "low" } },
+});
+// usage → { inputTokens, outputTokens, reasoningTokens, cachedInputTokens, costUsd }
+
+// Multi-turn context without a chat
+const result = gobhi.completions.create({
+  agent: "agent_123",
+  messages: [
+    { role: "user", content: "My order is late." },
+    { role: "assistant", content: "Sorry! What's the order number?" },
+    { role: "user", content: "#4412" },
+  ],
+  tools: { lookupOrder }, // client tools work the same as in chat()
+});
+for await (const delta of result.textStream) process.stdout.write(delta);
+```
+
+Image, audio, and video generation need a chat, so they are skipped for completions (reported as a `run.notice`). Sandbox tools get a scratch drive for the run.
+
+## Decisions — yes/no, choose, score
+
+`gobhi.decisions` asks a fast decision model for probabilities instead of free text. Pass `state` (text or JSON) and a `question`. Each decision is recorded as a run and shows up in analytics with its answer.
+
+```ts
+const refund = await gobhi.decisions.yesOrNo({
+  agent: "agent_123",
+  state: { order: 4412, delivered: false, daysLate: 6 },
+  question: "Should we refund this order?",
+  yesMeans: "Refund without asking for more details",
+});
+if (refund.answer.yes) await issueRefund(4412); // answer.probability is 0–1
+
+const route = await gobhi.decisions.choose({
+  agent: "agent_123",
+  state: ticketText,
+  question: "Which team should handle this?",
+  options: { billing: "Payments and invoices", tech: "Bugs and outages" },
+});
+// route.answer → { choice: "tech", probabilities: { billing: 0.1, tech: 0.9 } }
+
+const urgency = await gobhi.decisions.score({
+  agent: "agent_123",
+  state: ticketText,
+  question: "How urgent is this?",
+  levels: ["Can wait", "This week", "Today", "Right now"],
+  provider: "gemini", // default "chatgpt"
+});
+// urgency.answer → { score, probabilities } (score is weighted across the levels)
+```
+
+`choose` takes 2 to 255 options, and `score` takes 2 to 10 levels, lowest first. Every result includes `runId`, `model`, and `usage`.
 
 ## Chats & messages
 
@@ -174,6 +271,7 @@ Or copy `skills/` into the app. Start with [`skills/gobhi/SKILL.md`](skills/gobh
 | --------------------- | ------------------------------------------------ |
 | `gobhi`               | Install the SDK and pick the right feature skill |
 | `gobhi-chat`          | Stream a reply and continue a chat               |
+| `gobhi-completions`   | One-off completions and yes/no, choose, score    |
 | `gobhi-conversations` | List, open, and archive chats                    |
 | `gobhi-files`         | Upload and attach chat files                     |
 | `gobhi-client-tools`  | Add `execute` or HITL tools                      |
@@ -190,9 +288,13 @@ Three more chat apps share that setup and pin a model. `chatgpt-chat` and `claud
 
 | Folder                                  | Model                         | What it does                                                                                                                                                    |
 | --------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`chatgpt-chat`](examples/chatgpt-chat) | `openai/gpt-5`                | Plain streaming chat pinned to an OpenAI model                                                                                                                  |
+| [`chatgpt-chat`](examples/chatgpt-chat) | `openai/gpt-6.2-sol`          | Plain streaming chat pinned to an OpenAI model                                                                                                                  |
 | [`claude-chat`](examples/claude-chat)   | `anthropic/claude-sonnet-5.5` | Plain streaming chat pinned to an Anthropic model                                                                                                               |
 | [`grok-bots`](examples/grok-bots)       | `spacexai/grok-*`             | Many bots, one chat each, each with a BoopFace avatar that reacts to the chat. Bot list lives in local storage and the server validates every persona and model |
+
+### Chess Arena
+
+[`examples/chess-arena`](examples/chess-arena) plays chess against a model, or has two models play each other. Pick Grok, GPT, Claude, or Gemini for each AI side. Each AI move is one `gobhi.chat()` run with platform tools off. The server replays the game with chess.js, so it only ever plays legal moves.
 
 ### Demo apps
 

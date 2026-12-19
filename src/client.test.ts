@@ -417,3 +417,391 @@ describe("agent API key header", () => {
     expect(headers.Authorization).toBe(`Bearer ${apiKey}`);
   });
 });
+
+describe("model settings", () => {
+  const doneStream = () =>
+    sseResponse([
+      [
+        "event: chat",
+        'data: {"chat_id":"chat_1"}',
+        "",
+        "event: run",
+        'data: {"run_id":"run_1"}',
+        "",
+        "event: message.reasoning.delta",
+        'data: {"text":"Think"}',
+        "",
+        "event: message.reasoning.delta",
+        'data: {"text":"ing"}',
+        "",
+        "event: message.delta",
+        'data: {"delta":"Answer"}',
+        "",
+        "event: run.completed",
+        'data: {"run_id":"run_1"}',
+        "",
+      ].join("\n"),
+    ]);
+
+  it("sends settings as capabilities.model_settings and include_reasoning", async () => {
+    const fetchImpl = vi.fn(async () => doneStream());
+    const gobhi = createGobhi({
+      apiKey: "secret",
+      baseURL: "https://example.test",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    const result = gobhi.chat({
+      agent: "agent_1",
+      endUserId: "user_1",
+      message: "hi",
+      includeReasoning: true,
+      platform: {
+        models: ["anthropic/claude-sonnet-5.5", "openai/gpt-6-luna"],
+        settings: { reasoning: "low", temperature: 0.3 },
+        modelSettings: {
+          "anthropic/claude-sonnet-5.5": {
+            reasoning: "high",
+            maxOutputTokens: 16000,
+            topP: 0.9,
+          },
+        },
+      },
+    });
+
+    const reasoning: string[] = [];
+    const parts: string[] = [];
+    await Promise.all([
+      (async () => {
+        for await (const delta of result.reasoningStream) reasoning.push(delta);
+      })(),
+      (async () => {
+        for await (const part of result.fullStream) parts.push(part.type);
+      })(),
+    ]);
+    await expect(result).resolves.toMatchObject({ text: "Answer" });
+
+    expect(reasoning).toEqual(["Think", "ing"]);
+    expect(parts).toEqual([
+      "chat",
+      "run",
+      "reasoning-delta",
+      "reasoning-delta",
+      "text-delta",
+      "finish",
+    ]);
+
+    const init = fetchImpl.mock.calls[0]?.[1] as RequestInit | undefined;
+    const body = JSON.parse(String(init?.body));
+    expect(body.include_reasoning).toBe(true);
+    expect(body.capabilities).toEqual({
+      platform_models: ["anthropic/claude-sonnet-5.5", "openai/gpt-6-luna"],
+      model_settings: {
+        default: { reasoning: "low", temperature: 0.3 },
+        models: {
+          "anthropic/claude-sonnet-5.5": {
+            reasoning: "high",
+            max_output_tokens: 16000,
+            top_p: 0.9,
+          },
+        },
+      },
+    });
+  });
+
+  it("omits model settings and include_reasoning when unset", async () => {
+    const fetchImpl = vi.fn(async () => doneStream());
+    const gobhi = createGobhi({
+      apiKey: "secret",
+      baseURL: "https://example.test",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    await gobhi.chat({ agent: "agent_1", endUserId: "user_1", message: "hi" });
+
+    const init = fetchImpl.mock.calls[0]?.[1] as RequestInit | undefined;
+    const body = JSON.parse(String(init?.body));
+    expect(body.include_reasoning).toBeUndefined();
+    expect(body.capabilities).toBeUndefined();
+  });
+
+  it("rejects modelSettings keys outside platform.models", () => {
+    const gobhi = createGobhi({
+      apiKey: "secret",
+      baseURL: "https://example.test",
+      fetch: vi.fn() as unknown as typeof fetch,
+    });
+
+    expect(() =>
+      gobhi.chat({
+        agent: "agent_1",
+        endUserId: "user_1",
+        message: "hi",
+        platform: {
+          model: "openai/gpt-6-luna",
+          modelSettings: {
+            "anthropic/claude-sonnet-5.5": { reasoning: "high" },
+          },
+        },
+      }),
+    ).toThrow(GobhiError);
+  });
+
+  it("lists models with an optional provider filter", async () => {
+    const fetchImpl = vi.fn(async () =>
+      Response.json({
+        models: [
+          {
+            id: "anthropic/claude-sonnet-5.5",
+            settings: { reasoning: ["low", "high"], thinking_toggle: false },
+          },
+        ],
+      }),
+    );
+    const gobhi = createGobhi({
+      apiKey: "secret",
+      baseURL: "https://example.test",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    const { models } = await gobhi.models.list({ provider: "anthropic" });
+    expect(models[0]?.id).toBe("anthropic/claude-sonnet-5.5");
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toBe(
+      "https://example.test/v1/models?provider=anthropic",
+    );
+  });
+});
+
+function sse(events: Array<[string, unknown]>) {
+  return sseResponse([
+    events
+      .map(
+        ([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n`,
+      )
+      .join("\n") + "\n",
+  ]);
+}
+
+describe("createGobhi().completions.create", () => {
+  it("streams a completion and resolves text, model and usage", async () => {
+    const fetchImpl = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        sse([
+          ["run", { run_id: "run_c1" }],
+          ["message.delta", { delta: "Bonjour" }],
+          [
+            "message.completed",
+            {
+              text: "Bonjour",
+              gateway_model: "openai/gpt-6-luna",
+              finish_reason: "stop",
+              usage: {
+                input_tokens: 12,
+                output_tokens: 3,
+                reasoning_tokens: 0,
+                cached_input_tokens: 4,
+                cost_usd: 0.0001,
+              },
+            },
+          ],
+          ["run.completed", { run_id: "run_c1" }],
+        ]),
+    );
+    const gobhi = createGobhi({
+      apiKey: "gb_agent_secret",
+      baseURL: "https://example.test",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    const result = gobhi.completions.create({
+      agent: "agent_1",
+      prompt: "Say hello in French",
+      platform: { model: "openai/gpt-6-luna", settings: { reasoning: "low" } },
+      metadata: { source: "test" },
+    });
+
+    const parts: string[] = [];
+    for await (const part of result.fullStream) parts.push(part.type);
+    expect(parts).toEqual(["run", "text-delta", "finish"]);
+
+    await expect(result).resolves.toEqual({
+      text: "Bonjour",
+      runId: "run_c1",
+      model: "openai/gpt-6-luna",
+      finishReason: "stop",
+      usage: {
+        inputTokens: 12,
+        outputTokens: 3,
+        reasoningTokens: 0,
+        cachedInputTokens: 4,
+        costUsd: 0.0001,
+      },
+    });
+
+    const [url, init] = fetchImpl.mock.calls[0] ?? [];
+    expect(String(url)).toBe(
+      "https://example.test/v1/agents/agent_1/completions?stream=1",
+    );
+    expect(JSON.parse(String(init?.body))).toEqual({
+      prompt: "Say hello in French",
+      metadata: { source: "test" },
+      model: "openai/gpt-6-luna",
+      capabilities: {
+        platform_models: ["openai/gpt-6-luna"],
+        model_settings: { default: { reasoning: "low" } },
+      },
+    });
+  });
+
+  it("runs client tools during a completion", async () => {
+    const posted: unknown[] = [];
+    const fetchImpl = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).includes("/tool-results")) {
+          posted.push(JSON.parse(String(init?.body)));
+          return new Response(JSON.stringify({ ok: true }), { status: 200 });
+        }
+        return sse([
+          ["run", { run_id: "run_c2" }],
+          [
+            "tool.started",
+            { tool: "lookup", idempotency_key: "k1", arguments: { id: 7 } },
+          ],
+          ["message.completed", { text: "Found it" }],
+          ["run.completed", { run_id: "run_c2" }],
+        ]);
+      },
+    );
+    const gobhi = createGobhi({
+      apiKey: "gb_agent_secret",
+      baseURL: "https://example.test",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    const result = await gobhi.completions.create({
+      agent: "agent_1",
+      messages: [{ role: "user", content: "Find order 7" }],
+      tools: {
+        lookup: {
+          description: "Look up an order",
+          parameters: { type: "object" },
+          execute: async (args) => ({ order: args.id, status: "shipped" }),
+        },
+      },
+    });
+
+    expect(result.text).toBe("Found it");
+    expect(result.usage).toBeNull();
+    expect(posted).toEqual([
+      {
+        run_id: "run_c2",
+        idempotency_key: "k1",
+        output: { order: 7, status: "shipped" },
+      },
+    ]);
+  });
+
+  it("rejects input with both or neither prompt and messages", () => {
+    const gobhi = createGobhi({ apiKey: "gb_agent_secret" });
+    expect(() => gobhi.completions.create({ agent: "agent_1" })).toThrow(
+      "Send either prompt or messages",
+    );
+    expect(() =>
+      gobhi.completions.create({
+        agent: "agent_1",
+        prompt: "a",
+        messages: [{ role: "user", content: "b" }],
+      }),
+    ).toThrow(GobhiError);
+  });
+});
+
+describe("createGobhi().decisions", () => {
+  function decisionClient(response: Record<string, unknown>) {
+    const fetchImpl = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Response(JSON.stringify(response), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    const gobhi = createGobhi({
+      apiKey: "gb_agent_secret",
+      baseURL: "https://example.test",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+    return { gobhi, fetchImpl };
+  }
+
+  it("yesOrNo maps camelCase input and the response", async () => {
+    const { gobhi, fetchImpl } = decisionClient({
+      id: "run_d1",
+      object: "decision",
+      type: "yes_or_no",
+      model: "openai/gpt-6-decide",
+      answer: { probability: 0.82, yes: true },
+      usage: { input_tokens: 120, output_tokens: 2, cost_usd: 0.0004 },
+    });
+
+    const result = await gobhi.decisions.yesOrNo({
+      agent: "agent_1",
+      state: { order: 42 },
+      question: "Refund?",
+      yesMeans: "Refund now",
+      provider: "gemini",
+      endUserId: "user_1",
+    });
+
+    expect(result).toEqual({
+      runId: "run_d1",
+      type: "yes_or_no",
+      model: "openai/gpt-6-decide",
+      answer: { probability: 0.82, yes: true },
+      usage: { inputTokens: 120, outputTokens: 2, costUsd: 0.0004 },
+    });
+    const [url, init] = fetchImpl.mock.calls[0] ?? [];
+    expect(String(url)).toBe(
+      "https://example.test/v1/agents/agent_1/decisions",
+    );
+    expect(JSON.parse(String(init?.body))).toEqual({
+      type: "yes_or_no",
+      yes_means: "Refund now",
+      state: { order: 42 },
+      question: "Refund?",
+      provider: "gemini",
+      end_user_id: "user_1",
+    });
+  });
+
+  it("choose and score send their own fields", async () => {
+    const { gobhi, fetchImpl } = decisionClient({
+      id: "run_d2",
+      type: "choose",
+      model: "m",
+      answer: { choice: "refund", probabilities: { refund: 1 } },
+      usage: { input_tokens: 1, output_tokens: 1, cost_usd: null },
+    });
+
+    await gobhi.decisions.choose({
+      agent: "agent_1",
+      state: "Broken package",
+      question: "What now?",
+      options: { refund: "Refund", replace: "Replace" },
+    });
+    await gobhi.decisions.score({
+      agent: "agent_1",
+      state: "Angry customer",
+      question: "Urgency?",
+      levels: ["Low", "High"],
+    });
+
+    const bodies = fetchImpl.mock.calls.map(([, init]) =>
+      JSON.parse(String(init?.body)),
+    );
+    expect(bodies[0]).toMatchObject({
+      type: "choose",
+      options: { refund: "Refund", replace: "Replace" },
+    });
+    expect(bodies[1]).toMatchObject({ type: "score", levels: ["Low", "High"] });
+  });
+});
