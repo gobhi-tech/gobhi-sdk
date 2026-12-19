@@ -5,6 +5,7 @@ Play chess against a model, or watch two models play each other. Pick Grok, GPT,
 ## How it works
 
 - **Chat models move with a completion.** `app/api/move` calls `gobhi.completions.create()` with a chess system prompt and the model picked for that side. There is no chat: each move is one stateless run, so later moves cost no more than early ones.
+- **The board shows what the model is doing.** The move route streams newline-delimited JSON: status lines while the model works, then the move. For chat models the route reads `fullStream` from the completion (with `includeReasoning`) and reports Waiting for model, Thinking (reasoning is streaming), Writing move, a tool call if one runs, or Retrying. Decision players make a single request with no stream, so they only show Waiting for decision. Not every model exposes its reasoning, and those go straight from waiting to writing.
 - **Decision players choose from the legal moves.** For a Decision API player the route calls `gobhi.decisions.choose()` with the position as `state` and every legal move as an option. The answer is always one of the options, so these players never need a retry or a random move. The reply shows how sure the model was.
 - **The server rebuilds the game.** The browser sends the moves played so far, never a position. The route replays them with chess.js, so an illegal or edited game is rejected before any model is called.
 - **Every prompt holds the whole position.** The FEN, the PGN, and the list of legal moves go into each message, so the model never has to remember the board.

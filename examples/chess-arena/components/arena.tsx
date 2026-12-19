@@ -3,7 +3,12 @@
 import * as React from "react";
 import { Chess, type Color, type PieceSymbol, type Square } from "chess.js";
 
-import type { MoveResponse, MoveUsage } from "@/app/api/move/route";
+import type {
+  MoveEvent,
+  MovePhase,
+  MoveResponse,
+  MoveUsage,
+} from "@/app/api/move/route";
 import { Board, Piece } from "@/components/board";
 import { colorName, outcome } from "@/lib/game";
 import {
@@ -37,7 +42,15 @@ type MoveRecord = {
   usage?: MoveUsage;
 };
 
-type Thinking = { color: Color; model: ChessModelId; since: number };
+/** A move being asked for, and what the model is doing right now. */
+type Pending = {
+  color: Color;
+  model: ChessModelId;
+  since: number;
+  phase: MovePhase;
+  /** Set while phase is "tool". */
+  tool?: string;
+};
 
 type Live = {
   setup: Setup;
@@ -86,7 +99,56 @@ async function errorFrom(response: Response) {
   return `Request failed (${response.status}).`;
 }
 
-/** Wall-clock time for the thinking timer. Only called from event handlers. */
+/** What to show while a move is pending. Decision players have one phase. */
+function phaseLabel(pending: Pending) {
+  if (isDecisionModel(pending.model)) return "Waiting for decision";
+  switch (pending.phase) {
+    case "thinking":
+      return "Thinking";
+    case "writing":
+      return "Writing move";
+    case "tool":
+      return pending.tool ? `Calling ${pending.tool}` : "Calling a tool";
+    case "retry":
+      return "Retrying, last reply was not legal";
+    default:
+      return "Waiting for model";
+  }
+}
+
+/** Read the move route's newline-delimited JSON. Resolves with the move. */
+async function readMoveStream(
+  response: Response,
+  onStatus: (event: Extract<MoveEvent, { type: "status" }>) => void,
+): Promise<MoveResponse> {
+  if (!response.body) throw new Error("The move response had no body.");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let move: MoveResponse | null = null;
+
+  const handle = (line: string) => {
+    if (!line.trim()) return;
+    const event = JSON.parse(line) as MoveEvent;
+    if (event.type === "status") onStatus(event);
+    else if (event.type === "error") throw new Error(event.error);
+    else move = event;
+  };
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) handle(line);
+  }
+  handle(buffer);
+  if (!move) throw new Error("The move stream ended without a move.");
+  return move;
+}
+
+/** Wall-clock time for the move timer. Only called from event handlers. */
 function timestamp() {
   return Date.now();
 }
@@ -99,7 +161,10 @@ function pgnFor(records: MoveRecord[], setup: Setup) {
   game.setHeader("Event", "Chess Arena");
   game.setHeader("White", name("w"));
   game.setHeader("Black", name("b"));
-  game.setHeader("Date", new Date().toISOString().slice(0, 10).replace(/-/g, "."));
+  game.setHeader(
+    "Date",
+    new Date().toISOString().slice(0, 10).replace(/-/g, "."),
+  );
   return game.pgn();
 }
 
@@ -155,8 +220,22 @@ function sideStats(records: MoveRecord[], color: Color): SideStats | null {
   };
 }
 
-const VALUES: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-const START_COUNT: Record<PieceSymbol, number> = { p: 8, n: 2, b: 2, r: 2, q: 1, k: 1 };
+const VALUES: Record<PieceSymbol, number> = {
+  p: 1,
+  n: 3,
+  b: 3,
+  r: 5,
+  q: 9,
+  k: 0,
+};
+const START_COUNT: Record<PieceSymbol, number> = {
+  p: 8,
+  n: 2,
+  b: 2,
+  r: 2,
+  q: 1,
+  k: 1,
+};
 
 /** Pieces each side has taken, and the material lead. */
 function captures(game: Chess) {
@@ -261,21 +340,21 @@ function Segmented<T extends string>({
 function PlayerCard({
   color,
   setup,
-  thinking,
+  pending,
   taken,
   lead,
   winner,
 }: {
   color: Color;
   setup: Setup;
-  thinking: Thinking | null;
+  pending: Pending | null;
   taken: PieceSymbol[];
   lead: number;
   winner: Color | null | undefined;
 }) {
   const ai = isAi(setup, color);
   const name = ai ? modelLabel(setup.models[color]) : "You";
-  const active = thinking?.color === color;
+  const active = pending?.color === color;
   const advantage = color === "w" ? lead : -lead;
   return (
     <div className="flex h-12 items-center gap-3 px-7">
@@ -304,7 +383,7 @@ function PlayerCard({
           {active ? (
             <span className="flex items-center gap-1.5 text-[#f3d77a]">
               <span className="size-1.5 animate-pulse rounded-full bg-[#f3d77a]" />
-              Thinking <Elapsed since={thinking.since} />
+              {phaseLabel(pending)} <Elapsed since={pending.since} />
             </span>
           ) : (
             <>
@@ -333,7 +412,7 @@ export function Arena() {
     records: [],
   });
   const [draft, setDraft] = React.useState<Setup>(DEFAULT_SETUP);
-  const [thinking, setThinking] = React.useState<Thinking | null>(null);
+  const [pending, setPending] = React.useState<Pending | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [paused, setPaused] = React.useState(false);
   const [delay, setDelay] = React.useState(DELAYS[1].ms);
@@ -366,7 +445,7 @@ export function Arena() {
     window.clearTimeout(timerRef.current);
     abortRef.current?.abort();
     abortRef.current = null;
-    setThinking(null);
+    setPending(null);
   }
 
   /** If it is an AI's turn, ask the server for its move. */
@@ -394,7 +473,7 @@ export function Arena() {
     const controller = new AbortController();
     abortRef.current = controller;
     setError(null);
-    setThinking({ color, model, since: timestamp() });
+    setPending({ color, model, since: timestamp(), phase: "waiting" });
 
     try {
       const response = await fetch("/api/move", {
@@ -408,7 +487,14 @@ export function Arena() {
         }),
       });
       if (!response.ok) throw new Error(await errorFrom(response));
-      const move = (await response.json()) as MoveResponse;
+      const move = await readMoveStream(response, (event) => {
+        if (id !== gameIdRef.current) return;
+        setPending((now) =>
+          now && now.color === color
+            ? { ...now, phase: event.phase, tool: event.tool }
+            : now,
+        );
+      });
       if (id !== gameIdRef.current) return;
 
       const latest = liveRef.current;
@@ -430,11 +516,11 @@ export function Arena() {
           },
         ],
       });
-      setThinking(null);
+      setPending(null);
       advance();
     } catch (err) {
       if (controller.signal.aborted || id !== gameIdRef.current) return;
-      setThinking(null);
+      setPending(null);
       setError(err instanceof Error ? err.message : "The move request failed.");
       pausedRef.current = true;
       setPaused(true);
@@ -465,7 +551,13 @@ export function Arena() {
       ...current,
       records: [
         ...current.records,
-        { san, from, to, color: position.turn() === "w" ? "b" : "w", by: "human" },
+        {
+          san,
+          from,
+          to,
+          color: position.turn() === "w" ? "b" : "w",
+          by: "human",
+        },
       ],
     });
     advance();
@@ -519,7 +611,7 @@ export function Arena() {
     !result.over &&
     setup.mode === "human-ai" &&
     game.turn() === setup.humanColor &&
-    !thinking
+    !pending
       ? setup.humanColor
       : null;
   const taken = captures(game);
@@ -531,8 +623,8 @@ export function Arena() {
     status = result.winner
       ? `${result.reason}. ${colorName(result.winner)} wins.`
       : `Draw by ${result.reason?.toLowerCase()}.`;
-  } else if (thinking) {
-    status = `${modelLabel(thinking.model)} is thinking as ${colorName(thinking.color)}…`;
+  } else if (pending) {
+    status = `${modelLabel(pending.model)} (${colorName(pending.color)}): ${phaseLabel(pending).toLowerCase()}…`;
   } else if (paused) {
     status = "Paused.";
   } else if (movable) {
@@ -552,7 +644,7 @@ export function Arena() {
         <PlayerCard
           color={top}
           setup={setup}
-          thinking={thinking}
+          pending={pending}
           taken={taken[top]}
           lead={taken.lead}
           winner={result.over ? result.winner : undefined}
@@ -561,13 +653,15 @@ export function Arena() {
           game={game}
           orientation={orientation}
           movable={movable}
-          lastMove={lastRecord ? { from: lastRecord.from, to: lastRecord.to } : null}
+          lastMove={
+            lastRecord ? { from: lastRecord.from, to: lastRecord.to } : null
+          }
           onMove={humanMove}
         />
         <PlayerCard
           color={orientation}
           setup={setup}
-          thinking={thinking}
+          pending={pending}
           taken={taken[orientation]}
           lead={taken.lead}
           winner={result.over ? result.winner : undefined}
@@ -640,12 +734,16 @@ export function Arena() {
               <ModelSelect
                 label="White"
                 value={draft.models.w}
-                onChange={(w) => setDraft({ ...draft, models: { ...draft.models, w } })}
+                onChange={(w) =>
+                  setDraft({ ...draft, models: { ...draft.models, w } })
+                }
               />
               <ModelSelect
                 label="Black"
                 value={draft.models.b}
-                onChange={(b) => setDraft({ ...draft, models: { ...draft.models, b } })}
+                onChange={(b) =>
+                  setDraft({ ...draft, models: { ...draft.models, b } })
+                }
               />
             </div>
           )}
@@ -668,9 +766,9 @@ export function Arena() {
             <p className="text-sm font-medium" aria-live="polite">
               {status}
             </p>
-            {thinking ? (
+            {pending ? (
               <span className="text-xs tabular-nums text-[#f3d77a]">
-                <Elapsed since={thinking.since} />
+                <Elapsed since={pending.since} />
               </span>
             ) : null}
           </div>
@@ -711,10 +809,12 @@ export function Arena() {
               type="button"
               disabled={live.records.length === 0}
               onClick={() => {
-                void navigator.clipboard.writeText(pgnFor(live.records, setup)).then(() => {
-                  setCopied(true);
-                  window.setTimeout(() => setCopied(false), 1500);
-                });
+                void navigator.clipboard
+                  .writeText(pgnFor(live.records, setup))
+                  .then(() => {
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 1500);
+                  });
               }}
               className="h-8 rounded-md bg-white/5 px-3 text-sm hover:bg-white/10 disabled:opacity-40"
             >
@@ -759,7 +859,9 @@ export function Arena() {
                 key={index}
                 className="grid grid-cols-[2rem_1fr_1fr] items-start gap-1 rounded-md px-2 py-1 odd:bg-white/[0.03]"
               >
-                <span className="pt-0.5 text-[#6f7689] tabular-nums">{index + 1}.</span>
+                <span className="pt-0.5 text-[#6f7689] tabular-nums">
+                  {index + 1}.
+                </span>
                 <MoveCell record={white} />
                 {black ? <MoveCell record={black} /> : <span />}
               </li>
@@ -822,7 +924,13 @@ function MoveCell({ record }: { record: MoveRecord }) {
 }
 
 /** Side-by-side numbers, so a chat model and a decision player can be compared. */
-function StatsPanel({ records, setup }: { records: MoveRecord[]; setup: Setup }) {
+function StatsPanel({
+  records,
+  setup,
+}: {
+  records: MoveRecord[];
+  setup: Setup;
+}) {
   const sides = (["w", "b"] as const)
     .filter((color) => isAi(setup, color))
     .map((color) => ({ color, stats: sideStats(records, color) }));
@@ -856,7 +964,9 @@ function StatsPanel({ records, setup }: { records: MoveRecord[]; setup: Setup })
                 </span>
                 <span className="font-normal">
                   {colorName(color)}
-                  {isDecisionModel(setup.models[color]) ? " · Decision API" : ""}
+                  {isDecisionModel(setup.models[color])
+                    ? " · Decision API"
+                    : ""}
                 </span>
               </th>
             ))}

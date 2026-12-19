@@ -9,7 +9,13 @@ import {
   replay,
 } from "@/lib/game";
 import { isChessModel, isDecisionModel, type ChessModelId } from "@/lib/models";
-import { checkRate, cleanEndUserId, fail, gobhiClient } from "@/lib/server";
+import {
+  checkRate,
+  cleanEndUserId,
+  describeError,
+  fail,
+  gobhiClient,
+} from "@/lib/server";
 
 export const maxDuration = 300;
 
@@ -43,7 +49,20 @@ export type MoveResponse = {
   usage: MoveUsage;
 };
 
+/** What a model is doing while a move is pending. */
+export type MovePhase = "waiting" | "thinking" | "writing" | "tool" | "retry";
+
+/** One line of the route's newline-delimited JSON response. */
+export type MoveEvent =
+  | { type: "status"; phase: MovePhase; tool?: string }
+  | ({ type: "move" } & MoveResponse)
+  | { type: "error"; error: string };
+
+type Send = (event: MoveEvent) => void;
+
 type Play = {
+  gobhi: ReturnType<typeof gobhiClient>["gobhi"];
+  agent: string;
   game: Chess;
   legal: Move[];
   model: ChessModelId;
@@ -96,9 +115,8 @@ function retryMessage(reply: string, legal: Move[]) {
 }
 
 /** A chat model plays with completions: one stateless call per attempt. */
-async function chatMove(input: Play): Promise<Played> {
-  const { gobhi, agent } = gobhiClient();
-  const { game, legal, model } = input;
+async function chatMove(input: Play, send: Send): Promise<Played> {
+  const { gobhi, agent, game, legal, model } = input;
 
   const messages: Array<{ role: "user" | "assistant"; content: string }> = [
     { role: "user", content: positionMessage(game, legal) },
@@ -111,11 +129,16 @@ async function chatMove(input: Play): Promise<Played> {
 
   while (!found && attempts < 2) {
     attempts += 1;
-    const result = await gobhi.completions.create({
+    let phase: MovePhase = attempts > 1 ? "retry" : "waiting";
+    send({ type: "status", phase });
+
+    const run = gobhi.completions.create({
       agent,
       endUserId: input.endUserId,
       messages,
       systemPrompt: SYSTEM_PROMPT,
+      // Stream the model's reasoning so the board can show it is thinking.
+      includeReasoning: true,
       platform: { model },
       // No platform tools, and no silent switch to a fallback model: the
       // move must come from the model the player picked.
@@ -123,6 +146,19 @@ async function chatMove(input: Play): Promise<Played> {
       metadata: { app: "chess-arena", player: model },
       signal: input.signal,
     });
+
+    // Report each change of phase once, not every token.
+    const mark = (next: MovePhase, tool?: string) => {
+      if (next === phase) return;
+      phase = next;
+      send({ type: "status", phase, ...(tool ? { tool } : {}) });
+    };
+    for await (const part of run.fullStream) {
+      if (part.type === "reasoning-delta") mark("thinking");
+      else if (part.type === "text-delta") mark("writing");
+      else if (part.type === "tool-started") mark("tool", part.tool);
+    }
+    const result = await run;
     runId = result.runId;
     reply = result.text;
     if (result.usage) {
@@ -148,10 +184,11 @@ async function chatMove(input: Play): Promise<Played> {
  * A decision player never writes a move. Gobhi picks one of the legal moves
  * and says how sure it is, so the move is always legal.
  */
-async function decisionMove(input: Play): Promise<Played> {
-  const { gobhi, agent } = gobhiClient();
-  const { game, legal } = input;
+async function decisionMove(input: Play, send: Send): Promise<Played> {
+  const { gobhi, agent, game, legal } = input;
   const color = colorName(game.turn());
+  // A decision is one request with no stream, so there is only one phase.
+  send({ type: "status", phase: "waiting" });
 
   const result = await gobhi.decisions.choose({
     agent,
@@ -197,7 +234,10 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as MoveRequest;
   } catch {
-    return Response.json({ error: "Send a JSON move request." }, { status: 400 });
+    return Response.json(
+      { error: "Send a JSON move request." },
+      { status: 400 },
+    );
   }
 
   try {
@@ -213,29 +253,68 @@ export async function POST(request: Request) {
     }
 
     const legal = game.moves({ verbose: true });
-    const started = Date.now();
+    // Config errors surface here as a normal JSON response, before streaming.
+    const { gobhi, agent } = gobhiClient();
     const play = isDecisionModel(model) ? decisionMove : chatMove;
-    const { found, runId, reply, attempts, usage } = await play({
+    const input: Play = {
+      gobhi,
+      agent,
       game,
       legal,
       model,
       endUserId: cleanEndUserId(body.endUserId),
       signal: request.signal,
-    });
-
-    const move = found ?? legal[Math.floor(Math.random() * legal.length)];
-    const response: MoveResponse = {
-      san: move.san,
-      from: move.from,
-      to: move.to,
-      runId,
-      ms: Date.now() - started,
-      attempts,
-      fallback: !found,
-      reply: reply.trim().slice(0, 300),
-      usage,
     };
-    return Response.json(response);
+
+    // Newline-delimited JSON: status lines while the model works, then the move.
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const send: Send = (event) => {
+          try {
+            controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+          } catch {
+            // The browser closed the stream (cancelled move). Nothing to tell.
+          }
+        };
+        const started = Date.now();
+        try {
+          const { found, runId, reply, attempts, usage } = await play(
+            input,
+            send,
+          );
+          const move = found ?? legal[Math.floor(Math.random() * legal.length)];
+          send({
+            type: "move",
+            san: move.san,
+            from: move.from,
+            to: move.to,
+            runId,
+            ms: Date.now() - started,
+            attempts,
+            fallback: !found,
+            reply: reply.trim().slice(0, 300),
+            usage,
+          });
+        } catch (error) {
+          if (!request.signal.aborted) {
+            send({ type: "error", error: describeError(error).message });
+          }
+        } finally {
+          try {
+            controller.close();
+          } catch {
+            // Already closed by a cancel.
+          }
+        }
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "application/x-ndjson; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
   } catch (error) {
     if (request.signal.aborted) {
       return Response.json({ error: "Cancelled." }, { status: 499 });

@@ -37,12 +37,14 @@ export function checkRate(request: Request) {
 export function cleanEndUserId(value: unknown) {
   const text = typeof value === "string" ? value.trim() : "";
   return (
-    text.slice(0, 100) || process.env.GOBHI_END_USER_ID?.trim() || "chess-player"
+    text.slice(0, 100) ||
+    process.env.GOBHI_END_USER_ID?.trim() ||
+    "chess-player"
   );
 }
 
-/** Turn any thrown value into a safe JSON error response. */
-export function fail(error: unknown): Response {
+/** A safe message and HTTP status for any thrown value. */
+export function describeError(error: unknown) {
   let status = 500;
   let message = "Something went wrong. Try again.";
   if (error instanceof ConfigError) {
@@ -57,5 +59,11 @@ export function fail(error: unknown): Response {
     status = 400;
     message = error.message;
   }
+  return { status, message };
+}
+
+/** Turn any thrown value into a safe JSON error response. */
+export function fail(error: unknown): Response {
+  const { status, message } = describeError(error);
   return Response.json({ error: message }, { status });
 }

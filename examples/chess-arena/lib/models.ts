@@ -93,5 +93,7 @@ export function modelLabel(id: string) {
 
 /** Decision players pick from the legal moves with the decisions API. */
 export function isDecisionModel(id: ChessModelId) {
-  return CHESS_MODELS.some((item) => item.id === id && item.kind === "decision");
+  return CHESS_MODELS.some(
+    (item) => item.id === id && item.kind === "decision",
+  );
 }
