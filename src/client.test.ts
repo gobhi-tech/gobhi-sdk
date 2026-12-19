@@ -81,36 +81,38 @@ describe("createGobhi().chat", () => {
   });
 
   it("runs execute and posts tool-results", async () => {
-    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url.includes("/tool-results")) {
-        expect(JSON.parse(String(init?.body))).toMatchObject({
-          run_id: "run_1",
-          idempotency_key: "tool_1",
-          output: { cart: [] },
-        });
-        return new Response(JSON.stringify({ ok: true }), { status: 201 });
-      }
-      return sseResponse([
-        [
-          "event: chat",
-          'data: {"chat_id":"chat_1","created":true}',
-          "",
-          "event: run",
-          'data: {"run_id":"run_1"}',
-          "",
-          "event: tool.started",
-          'data: {"tool":"getCart","idempotency_key":"tool_1","arguments":{"userId":"u1"}}',
-          "",
-          "event: message.delta",
-          'data: {"text":"Done"}',
-          "",
-          "event: run.completed",
-          'data: {"run_id":"run_1"}',
-          "",
-        ].join("\n"),
-      ]);
-    });
+    const fetchImpl = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes("/tool-results")) {
+          expect(JSON.parse(String(init?.body))).toMatchObject({
+            run_id: "run_1",
+            idempotency_key: "tool_1",
+            output: { cart: [] },
+          });
+          return new Response(JSON.stringify({ ok: true }), { status: 201 });
+        }
+        return sseResponse([
+          [
+            "event: chat",
+            'data: {"chat_id":"chat_1","created":true}',
+            "",
+            "event: run",
+            'data: {"run_id":"run_1"}',
+            "",
+            "event: tool.started",
+            'data: {"tool":"getCart","idempotency_key":"tool_1","arguments":{"userId":"u1"}}',
+            "",
+            "event: message.delta",
+            'data: {"text":"Done"}',
+            "",
+            "event: run.completed",
+            'data: {"run_id":"run_1"}',
+            "",
+          ].join("\n"),
+        ]);
+      },
+    );
 
     const gobhi = createGobhi({
       apiKey: "secret",
@@ -142,11 +144,9 @@ describe("createGobhi().chat", () => {
     expect(fetchImpl).toHaveBeenCalled();
   });
 
-  it("sends models or one model, and tools as platform ids or client tools", async () => {
-    let body: Record<string, unknown> | undefined;
-    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      return sseResponse([
+  it("surfaces platform tool start and completion on fullStream", async () => {
+    const fetchImpl = vi.fn(async () =>
+      sseResponse([
         [
           "event: chat",
           'data: {"chat_id":"chat_1"}',
@@ -154,12 +154,68 @@ describe("createGobhi().chat", () => {
           "event: run",
           'data: {"run_id":"run_1"}',
           "",
+          "event: tool.started",
+          'data: {"tool":"sandbox_bash","idempotency_key":"tool_9","arguments":{"command":"ls"}}',
+          "",
+          "event: tool.completed",
+          'data: {"tool":"sandbox_bash","idempotency_key":"tool_9","output":{"ok":true}}',
+          "",
+          "event: message.delta",
+          'data: {"text":"listed"}',
+          "",
           "event: run.completed",
           'data: {"run_id":"run_1"}',
           "",
         ].join("\n"),
-      ]);
+      ]),
+    );
+
+    const gobhi = createGobhi({
+      apiKey: "secret",
+      baseURL: "https://example.test",
+      fetch: fetchImpl as unknown as typeof fetch,
     });
+
+    const result = gobhi.chat({
+      agent: "agent_1",
+      endUserId: "user_1",
+      message: "list files",
+    });
+
+    const parts: string[] = [];
+    for await (const part of result.fullStream) parts.push(part.type);
+
+    expect(parts).toEqual([
+      "chat",
+      "run",
+      "tool-started",
+      "tool-completed",
+      "text-delta",
+      "finish",
+    ]);
+    await expect(result).resolves.toMatchObject({ text: "listed" });
+  });
+
+  it("sends models or one model, and tools as platform ids or client tools", async () => {
+    let body: Record<string, unknown> | undefined;
+    const fetchImpl = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return sseResponse([
+          [
+            "event: chat",
+            'data: {"chat_id":"chat_1"}',
+            "",
+            "event: run",
+            'data: {"run_id":"run_1"}',
+            "",
+            "event: run.completed",
+            'data: {"run_id":"run_1"}',
+            "",
+          ].join("\n"),
+        ]);
+      },
+    );
 
     const gobhi = createGobhi({
       apiKey: "secret",
@@ -203,6 +259,15 @@ describe("createGobhi().chat", () => {
     });
     expect(body).not.toHaveProperty("tools");
     expect(body).not.toHaveProperty("model");
+    expect(body).not.toHaveProperty("mode");
+
+    await gobhi.chat({
+      agent: "agent_1",
+      endUserId: "user_1",
+      message: "hi",
+      mode: "durable",
+    });
+    expect(body).toMatchObject({ mode: "durable" });
 
     await gobhi.chat({
       agent: "agent_1",
@@ -287,29 +352,31 @@ describe("createGobhi().chat", () => {
   });
 
   it("uploads and lists files", async () => {
-    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (init?.method === "PUT" && url.includes("/files/uploads/doc.pdf")) {
-        return Response.json(
-          {
-            file: {
-              chat_id: "chat_1",
-              path: "uploads/doc.pdf",
-              content_type: "application/pdf",
-              size_bytes: 4,
-              storage_key: "k",
-              created_at: "2026-01-01T00:00:00.000Z",
-              uri: "gobhi://chat/chat_1/uploads/doc.pdf",
+    const fetchImpl = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (init?.method === "PUT" && url.includes("/files/uploads/doc.pdf")) {
+          return Response.json(
+            {
+              file: {
+                chat_id: "chat_1",
+                path: "uploads/doc.pdf",
+                content_type: "application/pdf",
+                size_bytes: 4,
+                storage_key: "k",
+                created_at: "2026-01-01T00:00:00.000Z",
+                uri: "gobhi://chat/chat_1/uploads/doc.pdf",
+              },
             },
-          },
-          { status: 201 },
-        );
-      }
-      if (url.endsWith("/files")) {
-        return Response.json({ files: [] });
-      }
-      throw new Error(`unexpected ${url}`);
-    });
+            { status: 201 },
+          );
+        }
+        if (url.endsWith("/files")) {
+          return Response.json({ files: [] });
+        }
+        throw new Error(`unexpected ${url}`);
+      },
+    );
 
     const gobhi = createGobhi({
       apiKey: "secret",
@@ -327,5 +394,26 @@ describe("createGobhi().chat", () => {
 
     const listed = await gobhi.listFiles("chat_1");
     expect(listed.files).toEqual([]);
+  });
+});
+
+describe("agent API key header", () => {
+  it("sends gobhi-agent-api-key when the key identifies an agent", async () => {
+    const fetchImpl = vi.fn(
+      async () => new Response(JSON.stringify({ agents: [] }), { status: 200 }),
+    );
+    const apiKey = `gb_agent_${"a".repeat(43)}`;
+    const gobhi = createGobhi({
+      apiKey,
+      baseURL: "https://example.test",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    await gobhi.listChats();
+
+    const init = fetchImpl.mock.calls[0]?.[1] as RequestInit;
+    const headers = init.headers as Record<string, string>;
+    expect(headers["gobhi-agent-api-key"]).toBe(apiKey);
+    expect(headers.Authorization).toBe(`Bearer ${apiKey}`);
   });
 });

@@ -1,4 +1,4 @@
-# `@gobhi/sdk`
+# `gobhi-sdk`
 
 Public Node client for the Gobhi Agent API. Gobhi owns chats, runs, files, and platform tools; your backend sends messages and optional client tools (`execute` or HITL).
 
@@ -6,10 +6,10 @@ This package is the only public surface. The dashboard, API server, and runtime 
 
 ## Install
 
-From npm, once published:
+The npm release is an early beta on the `beta` tag. It is not for production use.
 
 ```bash
-npm install @gobhi/sdk
+npm install gobhi-sdk@beta
 ```
 
 From GitHub (the `prepare` script builds `dist` on install):
@@ -25,7 +25,7 @@ Node 18 or newer.
 `chat()` returns an AI SDK–style stream result: consume `textStream` as tokens arrive, then `await` for `{ text, chatId, runId }`.
 
 ```ts
-import { createGobhi } from "@gobhi/sdk";
+import { createGobhi } from "gobhi-sdk";
 
 const gobhi = createGobhi({
   apiKey: process.env.GOBHI_API_KEY!,
@@ -60,12 +60,14 @@ for await (const delta of result.textStream) {
   process.stdout.write(delta);
 }
 
-// Or typed events: chat | run | text-delta | tool-started | finish
+// Or typed events: chat | run | text-delta | tool-started | tool-completed | finish
 // for await (const part of result.fullStream) { ... }
 
 // Final payload (same object if you only `await gobhi.chat(...)`)
 const { text, chatId, runId } = await result;
 ```
+
+Omit `mode` or send `"chat"` for the default 20-minute run. Send `mode: "durable"` to run a workflow agent where each tool call is a step.
 
 ## Chats & messages
 
@@ -156,7 +158,31 @@ Runs last up to **20 minutes**. Client/HITL and async webhook tools may take mos
 
 ## Auth
 
-Use your project API secret as `apiKey` (`Authorization: Bearer …`). Never ship the secret to browsers — mint `createStreamToken` for client-side reads instead.
+Use the agent's `gb_agent_…` key as `apiKey`. The client sends it as `gobhi-agent-api-key`, which identifies that agent. Never ship the key to browsers — mint `createStreamToken` for client-side reads instead.
+
+## AI skills
+
+This repo ships Agent Skills so Cursor, Claude, Codex, and other tools can implement Gobhi features in a client.
+
+```bash
+npx skills add gobhi-tech/gobhi-sdk
+```
+
+Or copy `skills/` into the app. Start with [`skills/gobhi/SKILL.md`](skills/gobhi/SKILL.md). The same skills are linked from `.agents/skills`, `.cursor/skills`, and `.claude/skills`.
+
+| Skill                 | Use it to                                        |
+| --------------------- | ------------------------------------------------ |
+| `gobhi`               | Install the SDK and pick the right feature skill |
+| `gobhi-chat`          | Stream a reply and continue a chat               |
+| `gobhi-conversations` | List, open, and archive chats                    |
+| `gobhi-files`         | Upload and attach chat files                     |
+| `gobhi-client-tools`  | Add `execute` or HITL tools                      |
+| `gobhi-browser`       | Mint stream tokens without exposing the API key  |
+| `gobhi-nextjs`        | Build a Next.js chat UI                          |
+
+## Example
+
+[`examples/next-js`](examples/next-js) is a Next.js chat app using [shadcn AI Elements](https://ui.shadcn.com/docs/ai-elements). It streams a Gobhi agent through `useChat`. Copy `.env.example` to `.env.local` and see that folder's README.
 
 ## Publish
 

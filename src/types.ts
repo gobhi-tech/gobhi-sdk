@@ -53,6 +53,11 @@ export type ChatInput = {
    * Return the tool output to post to Gobhi.
    */
   onToolRequest?: (req: ToolRequest) => Promise<unknown>;
+  /**
+   * `chat` is the default 20-minute run. `durable` uses a workflow agent
+   * where each tool call is a step.
+   */
+  mode?: "chat" | "durable";
   signal?: AbortSignal;
 };
 
@@ -73,6 +78,13 @@ export type ChatStreamPart =
       arguments: unknown;
       idempotencyKey: string;
       runId: string;
+    }
+  | {
+      type: "tool-completed";
+      tool: string;
+      idempotencyKey: string;
+      output?: unknown;
+      error?: string;
     }
   | { type: "finish"; text: string; chatId: string; runId: string };
 

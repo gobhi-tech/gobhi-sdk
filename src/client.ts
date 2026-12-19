@@ -76,6 +76,16 @@ export class GobhiClient {
   private readonly baseURL: string;
   private readonly fetchImpl: typeof fetch;
 
+  private authHeaders(): Record<string, string> {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.apiKey}`,
+    };
+    if (this.apiKey.startsWith("gb_agent_")) {
+      headers["gobhi-agent-api-key"] = this.apiKey;
+    }
+    return headers;
+  }
+
   constructor(options: CreateGobhiOptions) {
     if (!options.apiKey?.trim()) {
       throw new GobhiError("apiKey is required");
@@ -162,7 +172,7 @@ export class GobhiClient {
           {
             method: "POST",
             headers: {
-              Authorization: `Bearer ${this.apiKey}`,
+              ...this.authHeaders(),
               "Content-Type": "application/json",
               Accept: "text/event-stream",
             },
@@ -233,15 +243,6 @@ export class GobhiClient {
             const idempotencyKey = data.idempotency_key;
             if (!name || !idempotencyKey) continue;
 
-            // Only handle tools we registered as client tools; platform/webhook
-            // tools are executed by Gobhi and don't need a result from us.
-            if (!(name in toolMap)) continue;
-            if (!runId) {
-              throw new GobhiError(
-                `tool.started for ${name} before run id was received`,
-              );
-            }
-
             fullQueue.push({
               type: "tool-started",
               tool: name,
@@ -249,6 +250,15 @@ export class GobhiClient {
               idempotencyKey,
               runId,
             });
+
+            // Client tools run here. Platform and webhook tools are executed
+            // by Gobhi; we still surface them so callers can show the step.
+            if (!(name in toolMap)) continue;
+            if (!runId) {
+              throw new GobhiError(
+                `tool.started for ${name} before run id was received`,
+              );
+            }
 
             const post = this.handleClientTool({
               name,
@@ -261,6 +271,23 @@ export class GobhiClient {
             });
             pendingToolPosts.add(post);
             void post.finally(() => pendingToolPosts.delete(post));
+            continue;
+          }
+          if (evt.event === "tool.completed") {
+            const data = evt.data as {
+              tool?: string;
+              idempotency_key?: string;
+              output?: unknown;
+              error?: unknown;
+            };
+            if (!data.idempotency_key) continue;
+            fullQueue.push({
+              type: "tool-completed",
+              tool: data.tool ?? "",
+              idempotencyKey: data.idempotency_key,
+              ...(data.output !== undefined ? { output: data.output } : {}),
+              ...(typeof data.error === "string" ? { error: data.error } : {}),
+            });
             continue;
           }
           if (evt.event === "run.failed") {
@@ -362,9 +389,7 @@ export class GobhiClient {
   }
 
   /** Retrieve chat metadata; optionally include the first message page. */
-  async getChat(
-    input: GetChatInput,
-  ): Promise<{
+  async getChat(input: GetChatInput): Promise<{
     chat: Chat;
     messages?: Message[];
     next_cursor?: string | null;
@@ -452,7 +477,7 @@ export class GobhiClient {
       {
         method: "PUT",
         headers: {
-          Authorization: `Bearer ${this.apiKey}`,
+          ...this.authHeaders(),
           "Content-Type": input.contentType ?? "application/octet-stream",
         },
         body: input.body,
@@ -476,7 +501,7 @@ export class GobhiClient {
       `${this.baseURL}/v1/chats/${encodeURIComponent(chatId)}/files/${encodeChatFilePath(path)}`,
       {
         method: "GET",
-        headers: { Authorization: `Bearer ${this.apiKey}` },
+        headers: this.authHeaders(),
         signal: input.signal,
       },
     );
@@ -502,9 +527,7 @@ export class GobhiClient {
   // —— Tokens / tool results ———————————————————————————————————————————————
 
   /** Mint a short-lived stream token for end-user clients. */
-  async createStreamToken(
-    input: CreateStreamTokenInput,
-  ): Promise<StreamToken> {
+  async createStreamToken(input: CreateStreamTokenInput): Promise<StreamToken> {
     if (!input.chatId?.trim()) throw new GobhiError("chatId is required");
     if (!input.endUserId?.trim()) throw new GobhiError("endUserId is required");
 
@@ -549,7 +572,7 @@ export class GobhiClient {
     const response = await this.fetchImpl(`${this.baseURL}${path}`, {
       method: options?.method ?? "GET",
       headers: {
-        Authorization: `Bearer ${this.apiKey}`,
+        ...this.authHeaders(),
         Accept: "application/json",
         ...(options?.body !== undefined
           ? { "Content-Type": "application/json" }
@@ -614,6 +637,7 @@ export class GobhiClient {
       ...(input.chatId ? { chat_id: input.chatId } : {}),
       ...(choice.model ? { model: choice.model } : {}),
       ...(input.systemPrompt ? { system_prompt: input.systemPrompt } : {}),
+      ...(input.mode ? { mode: input.mode } : {}),
       ...(capabilities ? { capabilities } : {}),
       ...(tools.length > 0 ? { tools } : {}),
       ...(input.attachments?.length

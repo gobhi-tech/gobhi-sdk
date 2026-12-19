@@ -1,7 +1,7 @@
 {
-  "name": "@gobhi/sdk",
-  "version": "0.1.0",
-  "description": "Public Gobhi client for Node — chat, files, client tools, and human-in-the-loop.",
+  "name": "gobhi-sdk",
+  "version": "0.1.0-beta.2",
+  "description": "Early beta of the public Gobhi client for Node. Not for production use.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -14,18 +14,19 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "skills",
+    "AGENTS.md"
   ],
   "sideEffects": false,
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "prepare": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "format": "prettier --write .",
+    "knip": "knip",
     "test": "vitest run",
     "prepublishOnly": "npm test"
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "repository": {
     "type": "git",
@@ -45,8 +46,13 @@
     "node": ">=18"
   },
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "devDependencies": {
     "@types/node": "^20",
+    "knip": "^6.55.0",
+    "prettier": "^3.10.2",
     "typescript": "^5",
     "vitest": "^3.2.4"
   }
