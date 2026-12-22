@@ -329,9 +329,10 @@ export class GobhiClient {
 
   // —— Chats ——————————————————————————————————————————————————————————————
 
-  /** List chats for an end user across agents. Prefer `listAgentChats` when possible. */
+  /** List chats for an end user. Pass `agent` when using a platform secret. */
   async listChats(input: ListChatsInput = {}): Promise<{ chats: Chat[] }> {
     const params = new URLSearchParams();
+    if (input.agent?.trim()) params.set("agent_id", input.agent.trim());
     if (input.endUserId) params.set("end_user_id", input.endUserId);
     const qs = params.toString();
     return this.requestJson(`/v1/chats${qs ? `?${qs}` : ""}`, {
@@ -387,6 +388,7 @@ export class GobhiClient {
     if (!chatId) throw new GobhiError("chatId is required");
 
     const params = new URLSearchParams();
+    if (input.agent?.trim()) params.set("agent_id", input.agent.trim());
     if (input.includeMessages) {
       params.set("include", "messages");
       if (input.limit !== undefined) params.set("limit", String(input.limit));
@@ -406,6 +408,7 @@ export class GobhiClient {
     if (!chatId) throw new GobhiError("chatId is required");
 
     const params = new URLSearchParams();
+    if (input.agent?.trim()) params.set("agent_id", input.agent.trim());
     if (input.limit !== undefined) params.set("limit", String(input.limit));
     if (input.cursor) params.set("cursor", input.cursor);
     if (input.order) params.set("order", input.order);
@@ -419,37 +422,49 @@ export class GobhiClient {
 
   async archiveChat(
     chatId: string,
-    options?: { signal?: AbortSignal },
+    options?: { agent?: string; signal?: AbortSignal },
   ): Promise<{ chat: Chat }> {
     const id = chatId?.trim();
     if (!id) throw new GobhiError("chatId is required");
-    return this.requestJson(`/v1/chats/${encodeURIComponent(id)}/archive`, {
-      method: "POST",
-      signal: options?.signal,
-    });
+    const agent = options?.agent?.trim();
+    const qs = agent ? `?agent_id=${encodeURIComponent(agent)}` : "";
+    return this.requestJson(
+      `/v1/chats/${encodeURIComponent(id)}/archive${qs}`,
+      {
+        method: "POST",
+        signal: options?.signal,
+      },
+    );
   }
 
   async unarchiveChat(
     chatId: string,
-    options?: { signal?: AbortSignal },
+    options?: { agent?: string; signal?: AbortSignal },
   ): Promise<{ chat: Chat }> {
     const id = chatId?.trim();
     if (!id) throw new GobhiError("chatId is required");
-    return this.requestJson(`/v1/chats/${encodeURIComponent(id)}/unarchive`, {
-      method: "POST",
-      signal: options?.signal,
-    });
+    const agent = options?.agent?.trim();
+    const qs = agent ? `?agent_id=${encodeURIComponent(agent)}` : "";
+    return this.requestJson(
+      `/v1/chats/${encodeURIComponent(id)}/unarchive${qs}`,
+      {
+        method: "POST",
+        signal: options?.signal,
+      },
+    );
   }
 
   // —— Files ———————————————————————————————————————————————————————————————
 
   async listFiles(
     chatId: string,
-    options?: { signal?: AbortSignal },
+    options?: { agent?: string; signal?: AbortSignal },
   ): Promise<{ files: ChatFile[] }> {
     const id = chatId?.trim();
     if (!id) throw new GobhiError("chatId is required");
-    return this.requestJson(`/v1/chats/${encodeURIComponent(id)}/files`, {
+    const agent = options?.agent?.trim();
+    const qs = agent ? `?agent_id=${encodeURIComponent(agent)}` : "";
+    return this.requestJson(`/v1/chats/${encodeURIComponent(id)}/files${qs}`, {
       signal: options?.signal,
     });
   }
@@ -460,9 +475,11 @@ export class GobhiClient {
     const path = input.path?.trim();
     if (!chatId) throw new GobhiError("chatId is required");
     if (!path) throw new GobhiError("path is required");
+    const agent = input.agent?.trim();
+    const qs = agent ? `?agent_id=${encodeURIComponent(agent)}` : "";
 
     const response = await this.fetchImpl(
-      `${this.baseURL}/v1/chats/${encodeURIComponent(chatId)}/files/${encodeChatFilePath(path)}`,
+      `${this.baseURL}/v1/chats/${encodeURIComponent(chatId)}/files/${encodeChatFilePath(path)}${qs}`,
       {
         method: "PUT",
         headers: {
@@ -485,9 +502,11 @@ export class GobhiClient {
     const path = input.path?.trim();
     if (!chatId) throw new GobhiError("chatId is required");
     if (!path) throw new GobhiError("path is required");
+    const agent = input.agent?.trim();
+    const qs = agent ? `?agent_id=${encodeURIComponent(agent)}` : "";
 
     const response = await this.fetchImpl(
-      `${this.baseURL}/v1/chats/${encodeURIComponent(chatId)}/files/${encodeChatFilePath(path)}`,
+      `${this.baseURL}/v1/chats/${encodeURIComponent(chatId)}/files/${encodeChatFilePath(path)}${qs}`,
       {
         method: "GET",
         headers: this.authHeaders(),
@@ -519,12 +538,14 @@ export class GobhiClient {
   async createStreamToken(input: CreateStreamTokenInput): Promise<StreamToken> {
     if (!input.chatId?.trim()) throw new GobhiError("chatId is required");
     if (!input.endUserId?.trim()) throw new GobhiError("endUserId is required");
+    const agent = input.agent?.trim();
 
     return this.requestJson("/v1/stream-tokens", {
       method: "POST",
       body: {
         chat_id: input.chatId,
         end_user_id: input.endUserId,
+        ...(agent ? { agent_id: agent } : {}),
       },
       signal: input.signal,
     });

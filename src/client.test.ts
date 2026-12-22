@@ -395,6 +395,114 @@ describe("createGobhi().chat", () => {
     const listed = await gobhi.listFiles("chat_1");
     expect(listed.files).toEqual([]);
   });
+
+  it("passes agent_id on chat, file, and stream-token calls when agent is set", async () => {
+    const seenUrls: string[] = [];
+    let streamBody: Record<string, unknown> | undefined;
+    const fetchImpl = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        seenUrls.push(url);
+        if (url.endsWith("/v1/stream-tokens")) {
+          streamBody = JSON.parse(String(init?.body)) as Record<
+            string,
+            unknown
+          >;
+          return Response.json({
+            token: "tok_1",
+            expires_at: "2026-01-01T00:01:00.000Z",
+            chat_id: "chat_1",
+          });
+        }
+        if (url.includes("/files/uploads/doc.pdf") && init?.method === "GET") {
+          return new Response(new Uint8Array([9, 8]), {
+            status: 200,
+            headers: { "Content-Type": "application/pdf" },
+          });
+        }
+        if (url.includes("/files/uploads/doc.pdf") && init?.method === "PUT") {
+          return Response.json(
+            {
+              file: {
+                chat_id: "chat_1",
+                path: "uploads/doc.pdf",
+                content_type: "application/pdf",
+                size_bytes: 2,
+                storage_key: "k",
+                created_at: "2026-01-01T00:00:00.000Z",
+                uri: "gobhi://chat/chat_1/uploads/doc.pdf",
+              },
+            },
+            { status: 201 },
+          );
+        }
+        if (url.includes("/files")) return Response.json({ files: [] });
+        if (url.includes("/messages")) {
+          return Response.json({ messages: [], next_cursor: null });
+        }
+        if (url.includes("/v1/chats?agent_id=")) {
+          return Response.json({ chats: [] });
+        }
+        return Response.json({
+          chat: {
+            id: "chat_1",
+            agent_id: "agent_1",
+            end_user_id: "user_1",
+            title: "Hi",
+            archived_at: null,
+            updated_at: "2026-01-01T00:00:00.000Z",
+            created_at: "2026-01-01T00:00:00.000Z",
+          },
+        });
+      },
+    );
+
+    const gobhi = createGobhi({
+      apiKey: "platform_secret",
+      baseURL: "https://example.test",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    await gobhi.listChats({ agent: "agent_1", endUserId: "user_1" });
+    await gobhi.getChat({ chatId: "chat_1", agent: "agent_1" });
+    await gobhi.listMessages({ chatId: "chat_1", agent: "agent_1" });
+    await gobhi.archiveChat("chat_1", { agent: "agent_1" });
+    await gobhi.unarchiveChat("chat_1", { agent: "agent_1" });
+    await gobhi.listFiles("chat_1", { agent: "agent_1" });
+    await gobhi.uploadFile({
+      chatId: "chat_1",
+      agent: "agent_1",
+      path: "uploads/doc.pdf",
+      body: new Uint8Array([1, 2]),
+    });
+    await gobhi.downloadFile({
+      chatId: "chat_1",
+      agent: "agent_1",
+      path: "uploads/doc.pdf",
+    });
+    await gobhi.createStreamToken({
+      chatId: "chat_1",
+      endUserId: "user_1",
+      agent: "agent_1",
+    });
+
+    expect(seenUrls).toEqual([
+      "https://example.test/v1/chats?agent_id=agent_1&end_user_id=user_1",
+      "https://example.test/v1/chats/chat_1?agent_id=agent_1",
+      "https://example.test/v1/chats/chat_1/messages?agent_id=agent_1",
+      "https://example.test/v1/chats/chat_1/archive?agent_id=agent_1",
+      "https://example.test/v1/chats/chat_1/unarchive?agent_id=agent_1",
+      "https://example.test/v1/chats/chat_1/files?agent_id=agent_1",
+      "https://example.test/v1/chats/chat_1/files/uploads/doc.pdf?agent_id=agent_1",
+      "https://example.test/v1/chats/chat_1/files/uploads/doc.pdf?agent_id=agent_1",
+      "https://example.test/v1/stream-tokens",
+    ]);
+    expect(streamBody).toEqual({
+      chat_id: "chat_1",
+      end_user_id: "user_1",
+      agent_id: "agent_1",
+    });
+  });
 });
 
 describe("agent API key header", () => {

@@ -207,6 +207,8 @@ export type ListAgentChatsInput = {
 };
 
 export type ListChatsInput = {
+  /** Required when authenticating with the platform secret rather than a `gb_agent_…` key. */
+  agent?: string;
   endUserId?: string;
   signal?: AbortSignal;
 };
@@ -220,6 +222,8 @@ export type CreateChatInput = {
 
 export type GetChatInput = {
   chatId: string;
+  /** Optional with a `gb_agent_…` key; required with the platform secret. */
+  agent?: string;
   /** When true, includes the first page of messages. */
   includeMessages?: boolean;
   limit?: number;
@@ -228,6 +232,8 @@ export type GetChatInput = {
 
 export type ListMessagesInput = {
   chatId: string;
+  /** Optional with a `gb_agent_…` key; required with the platform secret. */
+  agent?: string;
   limit?: number;
   cursor?: string;
   order?: "asc" | "desc";
@@ -236,6 +242,8 @@ export type ListMessagesInput = {
 
 export type UploadFileInput = {
   chatId: string;
+  /** Optional with a `gb_agent_…` key; required with the platform secret. */
+  agent?: string;
   /** Chat-relative path, e.g. `uploads/doc.pdf`. */
   path: string;
   body: BodyInit;
@@ -245,6 +253,8 @@ export type UploadFileInput = {
 
 export type DownloadFileInput = {
   chatId: string;
+  /** Optional with a `gb_agent_…` key; required with the platform secret. */
+  agent?: string;
   path: string;
   signal?: AbortSignal;
 };
@@ -259,6 +269,8 @@ export type DownloadFileResult = {
 export type CreateStreamTokenInput = {
   chatId: string;
   endUserId: string;
+  /** Optional with a `gb_agent_…` key; required with the platform secret. */
+  agent?: string;
   signal?: AbortSignal;
 };
 
